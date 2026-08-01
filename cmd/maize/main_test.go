@@ -148,8 +148,40 @@ func TestGenerateDiscoversNewestKernelTreeAndAcceptsDirectoryOutput(t *testing.T
 	if !strings.Contains(stdout.String(), newest) || !strings.Contains(stdout.String(), "7.1.5-gentoo") {
 		t.Fatalf("source selection not reported: %s", stdout.String())
 	}
+	progress := []string{
+		"generate: selecting target kernel source",
+		"selected target kernel source",
+		"generate: collecting system, hardware, and package evidence",
+		"generate: constructing candidate kernel configuration",
+		"generate: validating candidate with target Kconfig",
+		"generate: writing validated configuration atomically",
+		"wrote target-validated kernel configuration",
+	}
+	position := -1
+	for _, stage := range progress {
+		next := strings.Index(stdout.String(), stage)
+		if next <= position {
+			t.Fatalf("progress stage %q missing or out of order:\n%s", stage, stdout.String())
+		}
+		position = next
+	}
 	if _, err := os.Stat(filepath.Join(outputDirectory, "maize.config")); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestGenerateProgressStopsAtFailedStageWithoutClaimingLaterWork(t *testing.T) {
+	t.Parallel()
+
+	var stdout, stderr bytes.Buffer
+	code := run([]string{
+		"generate", "--kernel-tree", filepath.Join(t.TempDir(), "missing"),
+	}, &stdout, &stderr)
+	if code != 1 || !strings.Contains(stdout.String(), "generate: selecting target kernel source") ||
+		strings.Contains(stdout.String(), "collecting system") ||
+		strings.Contains(stdout.String(), "writing validated") ||
+		!strings.Contains(stderr.String(), "generate target discovery:") {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
 	}
 }
 

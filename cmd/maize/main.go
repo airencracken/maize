@@ -216,6 +216,7 @@ func runGenerate(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	root := inspectionRoot(remaining)
+	fmt.Fprintln(stdout, "generate: selecting target kernel source")
 	if kernelTree == "" {
 		inventory, discoverErr := kernel.DiscoverSourceTrees(root, "")
 		if discoverErr != nil {
@@ -229,6 +230,8 @@ func runGenerate(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "generate target discovery: %v\n", err)
 		return 1
 	}
+	fmt.Fprintf(stdout, "selected target kernel source %s (%s)\n", kernelTree, targetRelease)
+	fmt.Fprintln(stdout, "generate: collecting system, hardware, and package evidence")
 	inspection, _, style, verbose, code := loadInspection("generate", remaining, targetRelease, stdout, stderr)
 	if code == -1 {
 		return 0
@@ -236,11 +239,11 @@ func runGenerate(args []string, stdout, stderr io.Writer) int {
 	if code != 0 {
 		return code
 	}
-	fmt.Fprintf(stdout, "selected target kernel source %s (%s)\n", style.Cyan(kernelTree), targetRelease)
 	if len(inspection.DynamicKernelPolicy) != 0 {
 		writeDynamicPolicyFailure(stderr, inspection.DynamicKernelPolicy, verbose)
 		return 1
 	}
+	fmt.Fprintln(stdout, "generate: constructing candidate kernel configuration")
 	candidate, err := app.CandidateConfig(inspection)
 	if err != nil {
 		fmt.Fprintf(stderr, "generate: %v\n", err)
@@ -249,6 +252,11 @@ func runGenerate(args []string, stdout, stderr io.Writer) int {
 	optimizedModules := 0
 	observedModules := 0
 	if experimental || minimize {
+		strategyName := "best-guess"
+		if minimize {
+			strategyName = "minimize"
+		}
+		fmt.Fprintf(stdout, "generate: applying experimental %s optimization\n", strategyName)
 		protected := make([]kernel.Symbol, 0, len(inspection.Recommendations))
 		for _, recommendation := range inspection.Recommendations {
 			protected = append(protected, recommendation.Symbol)
@@ -274,6 +282,7 @@ func runGenerate(args []string, stdout, stderr io.Writer) int {
 		optimizedModules = optimization.DisabledModules
 		observedModules = len(optimization.ObservedModules)
 	}
+	fmt.Fprintln(stdout, "generate: validating candidate with target Kconfig")
 	validation, err := kernel.ValidateTarget(context.Background(), kernelTree, candidate)
 	if err != nil {
 		fmt.Fprintf(stderr, "generate validation: %v\n", err)
@@ -288,6 +297,7 @@ func runGenerate(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "generate output: %v\n", err)
 		return 1
 	}
+	fmt.Fprintln(stdout, "generate: writing validated configuration atomically")
 	if err := fileutil.WriteAtomic(output, 0o644, validation.Config.Write); err != nil {
 		fmt.Fprintf(stderr, "generate output: %v\n", err)
 		return 1
