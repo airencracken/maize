@@ -153,6 +153,44 @@ func TestGenerateDiscoversNewestKernelTreeAndAcceptsDirectoryOutput(t *testing.T
 	}
 }
 
+func TestGenerateVerboseReportsTargetResolutionSummary(t *testing.T) {
+	t.Parallel()
+
+	root := commandFixture(t)
+	config := filepath.Join(root, "kernel.config")
+	commandWrite(t, config, "CONFIG_CGROUPS=y\nCONFIG_NAMESPACES=y\nCONFIG_SECCOMP=y\n# CONFIG_SECCOMP_FILTER is not set\nCONFIG_EXTRA=m\n")
+	tree := commandKernelSourceFixture(t, root, "7.1.5-gentoo",
+		"olddefconfig:\n\t@printf 'CONFIG_CGROUPS=y\\nCONFIG_NAMESPACES=y\\nCONFIG_SECCOMP=y\\nCONFIG_SECCOMP_FILTER=y\\nCONFIG_EXTRA=y\\nCONFIG_TARGET_DEFAULT=y\\n' > \"$(KCONFIG_CONFIG)\"\n")
+
+	for _, test := range []struct {
+		name    string
+		verbose bool
+	}{
+		{name: "normal"},
+		{name: "verbose", verbose: true},
+	} {
+		test := test
+		t.Run(test.name, func(t *testing.T) {
+			output := filepath.Join(root, test.name+".config")
+			args := []string{"generate", "--root", root, "--config", config, "--output", output, "--kernel-tree", tree}
+			if test.verbose {
+				args = append(args, "--verbose")
+			}
+			var stdout, stderr bytes.Buffer
+			code := run(args, &stdout, &stderr)
+			if code != 0 || stderr.Len() != 0 {
+				t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
+			}
+			detail := "CONFIG_EXTRA: requested m, resolved y"
+			summary := "Generation summary:"
+			if strings.Contains(stdout.String(), detail) != test.verbose ||
+				strings.Contains(stdout.String(), summary) != test.verbose {
+				t.Fatalf("verbose=%v output:\n%s", test.verbose, stdout.String())
+			}
+		})
+	}
+}
+
 func TestGenerationOutputDefaultsAndDirectoryResolution(t *testing.T) {
 	t.Parallel()
 	directory := t.TempDir()

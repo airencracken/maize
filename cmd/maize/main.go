@@ -305,6 +305,12 @@ func runGenerate(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "experimental %s disabled %d unobserved module options; preserved %d observed hardware modules\n", strategy, optimizedModules, observedModules)
 		fmt.Fprintln(stdout, "experimental result: keep the existing working config and review this proposal before installing or booting it")
 	}
+	if verbose {
+		if err := report.WriteGenerationValidation(stdout, candidate, validation); err != nil {
+			fmt.Fprintf(stderr, "generate report: %v\n", err)
+			return 1
+		}
+	}
 	return 0
 }
 
