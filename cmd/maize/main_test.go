@@ -185,6 +185,44 @@ func TestGenerateProgressStopsAtFailedStageWithoutClaimingLaterWork(t *testing.T
 	}
 }
 
+func TestGenerateQuietSuppressesProgressButPreservesResult(t *testing.T) {
+	t.Parallel()
+
+	root := commandFixture(t)
+	config := filepath.Join(root, "kernel.config")
+	commandWrite(t, config, "CONFIG_CGROUPS=y\nCONFIG_NAMESPACES=y\nCONFIG_SECCOMP=y\nCONFIG_SECCOMP_FILTER=y\n")
+	output := filepath.Join(root, "quiet.config")
+	var stdout, stderr bytes.Buffer
+	code := run([]string{
+		"generate", "--quiet", "--root", root, "--config", config,
+		"--output", output, "--kernel-tree", commandKernelTreeFixture(t),
+	}, &stdout, &stderr)
+	if code != 0 || stderr.Len() != 0 ||
+		strings.Contains(stdout.String(), "generate:") ||
+		strings.Contains(stdout.String(), "selected target kernel source") ||
+		!strings.Contains(stdout.String(), "wrote target-validated kernel configuration") ||
+		!strings.Contains(stdout.String(), "target Kconfig resolved") {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
+	}
+	if _, err := os.Stat(output); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestGenerateQuietRejectsValuesAndDuplicatesBeforeHostAccess(t *testing.T) {
+	t.Parallel()
+
+	for _, args := range [][]string{
+		{"generate", "--quiet=true"},
+		{"generate", "--quiet", "--quiet"},
+	} {
+		var stdout, stderr bytes.Buffer
+		if code := run(args, &stdout, &stderr); code != 2 || stdout.Len() != 0 {
+			t.Fatalf("%v exit %d, stdout %q, stderr %q", args, code, stdout.String(), stderr.String())
+		}
+	}
+}
+
 func TestGenerateVerboseReportsTargetResolutionSummary(t *testing.T) {
 	t.Parallel()
 

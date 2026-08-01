@@ -211,12 +211,21 @@ func runGenerate(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, err)
 		return 2
 	}
+	quiet, remaining, err := takeSwitch(remaining, "--quiet")
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 2
+	}
 	if experimental && minimize {
 		fmt.Fprintln(stderr, "--experimental-best-guess and --experimental-minimize are mutually exclusive")
 		return 2
 	}
+	progress := stdout
+	if quiet {
+		progress = io.Discard
+	}
 	root := inspectionRoot(remaining)
-	fmt.Fprintln(stdout, "generate: selecting target kernel source")
+	fmt.Fprintln(progress, "generate: selecting target kernel source")
 	if kernelTree == "" {
 		inventory, discoverErr := kernel.DiscoverSourceTrees(root, "")
 		if discoverErr != nil {
@@ -230,8 +239,8 @@ func runGenerate(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "generate target discovery: %v\n", err)
 		return 1
 	}
-	fmt.Fprintf(stdout, "selected target kernel source %s (%s)\n", kernelTree, targetRelease)
-	fmt.Fprintln(stdout, "generate: collecting system, hardware, and package evidence")
+	fmt.Fprintf(progress, "selected target kernel source %s (%s)\n", kernelTree, targetRelease)
+	fmt.Fprintln(progress, "generate: collecting system, hardware, and package evidence")
 	inspection, _, style, verbose, code := loadInspection("generate", remaining, targetRelease, stdout, stderr)
 	if code == -1 {
 		return 0
@@ -243,7 +252,7 @@ func runGenerate(args []string, stdout, stderr io.Writer) int {
 		writeDynamicPolicyFailure(stderr, inspection.DynamicKernelPolicy, verbose)
 		return 1
 	}
-	fmt.Fprintln(stdout, "generate: constructing candidate kernel configuration")
+	fmt.Fprintln(progress, "generate: constructing candidate kernel configuration")
 	candidate, err := app.CandidateConfig(inspection)
 	if err != nil {
 		fmt.Fprintf(stderr, "generate: %v\n", err)
@@ -256,7 +265,7 @@ func runGenerate(args []string, stdout, stderr io.Writer) int {
 		if minimize {
 			strategyName = "minimize"
 		}
-		fmt.Fprintf(stdout, "generate: applying experimental %s optimization\n", strategyName)
+		fmt.Fprintf(progress, "generate: applying experimental %s optimization\n", strategyName)
 		protected := make([]kernel.Symbol, 0, len(inspection.Recommendations))
 		for _, recommendation := range inspection.Recommendations {
 			protected = append(protected, recommendation.Symbol)
@@ -282,7 +291,7 @@ func runGenerate(args []string, stdout, stderr io.Writer) int {
 		optimizedModules = optimization.DisabledModules
 		observedModules = len(optimization.ObservedModules)
 	}
-	fmt.Fprintln(stdout, "generate: validating candidate with target Kconfig")
+	fmt.Fprintln(progress, "generate: validating candidate with target Kconfig")
 	validation, err := kernel.ValidateTarget(context.Background(), kernelTree, candidate)
 	if err != nil {
 		fmt.Fprintf(stderr, "generate validation: %v\n", err)
@@ -297,7 +306,7 @@ func runGenerate(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "generate output: %v\n", err)
 		return 1
 	}
-	fmt.Fprintln(stdout, "generate: writing validated configuration atomically")
+	fmt.Fprintln(progress, "generate: writing validated configuration atomically")
 	if err := fileutil.WriteAtomic(output, 0o644, validation.Config.Write); err != nil {
 		fmt.Fprintf(stderr, "generate output: %v\n", err)
 		return 1
@@ -831,6 +840,7 @@ Inspection options:
   --repository NAME=PATH          repository override; may be repeated
   --snapshot-consistency MODE     locked or stabilized (default "locked")
   --color MODE                    auto, always, or never (default "auto")
+  --quiet                         suppress in-flight progress messages
   --verbose                       show all supporting and unresolved evidence
   --format text|json              accepted for inspection compatibility;
                                  generation status is textual
