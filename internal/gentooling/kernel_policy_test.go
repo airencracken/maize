@@ -79,6 +79,153 @@ pkg_setup() {
 	}
 }
 
+func TestReadPackageKernelPolicyAcceptsBoundedConfigCheckSelfAppend(t *testing.T) {
+	t.Parallel()
+
+	repository := t.TempDir()
+	ebuild := filepath.Join(repository, "net-wireless", "bluez", "bluez-5.ebuild")
+	writeFile(t, filepath.Dir(ebuild), filepath.Base(ebuild), `
+pkg_setup() {
+	if use mesh ; then
+		CONFIG_CHECK="${CONFIG_CHECK} ~BT_MESH"
+	fi
+	check_extra_config
+}
+`)
+	policy, err := maizegentoo.ReadPackageKernelPolicy(
+		context.Background(),
+		shared.RepositoryCandidate{
+			ID:        shared.PackageID{Category: "net-wireless", Name: "bluez", Version: "5", Repository: "test"},
+			Inherited: []string{"linux-info"},
+		},
+		[]shared.Repository{{Name: "test", Location: repository}},
+		[]string{"mesh"}, false,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(policy.Dynamic) != 0 || len(policy.Requirements) != 1 ||
+		policy.Requirements[0].Symbol != "BT_MESH" ||
+		!policy.Requirements[0].Active ||
+		policy.Requirements[0].Expectation != maizegentoo.KernelEnabled ||
+		policy.Requirements[0].Severity != maizegentoo.KernelWarning {
+		t.Fatalf("bounded append policy = %#v", policy)
+	}
+}
+
+func TestEvaluatePackageKernelPolicyResolvesMergeTypeGuards(t *testing.T) {
+	t.Parallel()
+
+	repository := t.TempDir()
+	ebuild := filepath.Join(repository, "sys-apps", "bubblewrap", "bubblewrap-1.ebuild")
+	writeFile(t, filepath.Dir(ebuild), filepath.Base(ebuild), `
+pkg_setup() {
+	if [[ "${MERGE_TYPE}" == "source" ]] ; then
+		CONFIG_CHECK="NAMESPACES"
+	fi
+	if [[ "${MERGE_TYPE}" != "source" ]] ; then
+		CONFIG_CHECK+=" BINFMT_MISC"
+	fi
+	check_extra_config
+}
+`)
+	candidate := shared.RepositoryCandidate{
+		ID:        shared.PackageID{Category: "sys-apps", Name: "bubblewrap", Version: "1", Repository: "test"},
+		Inherited: []string{"linux-info"},
+	}
+	for _, test := range []struct {
+		name      string
+		mergeType shared.MergeType
+		active    string
+	}{
+		{name: "source", mergeType: shared.MergeSource, active: "NAMESPACES"},
+		{name: "binary", mergeType: shared.MergeBinary, active: "BINFMT_MISC"},
+		{name: "build-only", mergeType: shared.MergeBuildOnly, active: "BINFMT_MISC"},
+	} {
+		test := test
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			policy, err := maizegentoo.EvaluatePackageKernelPolicy(
+				context.Background(), candidate,
+				[]shared.Repository{{Name: "test", Location: repository}},
+				shared.KernelRequirementContext{Phase: "pkg_setup", MergeType: test.mergeType},
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(policy.Dynamic) != 0 || len(policy.Requirements) != 2 {
+				t.Fatalf("merge policy = %#v", policy)
+			}
+			for _, requirement := range policy.Requirements {
+				if requirement.Active != (requirement.Symbol == test.active) {
+					t.Fatalf("%s requirement = %#v", test.mergeType, requirement)
+				}
+			}
+		})
+	}
+}
+
+func TestReadPackageKernelPolicyAcceptsPythonAssociativeArrayContract(t *testing.T) {
+	t.Parallel()
+
+	repository := t.TempDir()
+	eclass := filepath.Join(repository, "eclass", "python-r1.eclass")
+	writeFile(t, filepath.Dir(eclass), filepath.Base(eclass), `
+declare -rgA _PYTHON_KERNEL_CONFIGS=( ["CROSS_MEMORY_ATTACH"]="test_external_inspection" )
+python_check_kernel() {
+	local CONFIG_CHECK
+	for config in "${!_PYTHON_KERNEL_CONFIGS[@]}" ; do
+		CONFIG_CHECK+="~${config} "
+	done
+	check_extra_config
+}
+`)
+	ebuild := filepath.Join(repository, "dev-lang", "python", "python-3.ebuild")
+	writeFile(t, filepath.Dir(ebuild), filepath.Base(ebuild), `
+pkg_setup() {
+	python_check_kernel
+}
+`)
+	policy, err := maizegentoo.ReadPackageKernelPolicy(
+		context.Background(),
+		shared.RepositoryCandidate{
+			ID:        shared.PackageID{Category: "dev-lang", Name: "python", Version: "3", Repository: "test"},
+			Inherited: []string{"python-r1", "linux-info"},
+		},
+		[]shared.Repository{{Name: "test", Location: repository}}, nil, false,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(policy.Dynamic) != 0 || len(policy.Requirements) != 1 ||
+		policy.Requirements[0].Symbol != "CROSS_MEMORY_ATTACH" {
+		t.Fatalf("Python policy = %#v", policy)
+	}
+}
+
+func TestReadPackageKernelPolicyRejectsUnboundedSelfReferenceAtomically(t *testing.T) {
+	t.Parallel()
+
+	repository := t.TempDir()
+	ebuild := filepath.Join(repository, "app-misc", "hostile", "hostile-1.ebuild")
+	writeFile(t, filepath.Dir(ebuild), filepath.Base(ebuild), `
+pkg_setup() {
+	CONFIG_CHECK="${CONFIG_CHECK} MODULES ${CONFIG_CHECK}"
+	check_extra_config
+}
+`)
+	policy, err := maizegentoo.ReadPackageKernelPolicy(
+		context.Background(),
+		shared.RepositoryCandidate{ID: shared.PackageID{
+			Category: "app-misc", Name: "hostile", Version: "1", Repository: "test",
+		}},
+		[]shared.Repository{{Name: "test", Location: repository}}, nil, true,
+	)
+	if err == nil || !reflect.DeepEqual(policy, maizegentoo.PackageKernelPolicy{}) {
+		t.Fatalf("unbounded self-reference returned %#v, %v", policy, err)
+	}
+}
+
 func TestReadInstalledModulePackagesFindsTargetRebuilds(t *testing.T) {
 	t.Parallel()
 

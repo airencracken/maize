@@ -1201,3 +1201,22 @@ The remaining concrete Gentooling targets are:
 These remain Gentooling responsibilities because Arise can use the same
 evaluation to explain package setup requirements before an emerge. Maize
 should not add its own ebuild interpreter.
+
+## Gentooling v0.10.2 adoption
+
+Gentooling `v0.10.2` resolves the remaining concrete kernel-policy targets
+from the `v0.10.0` adoption:
+
+- A single leading `CONFIG_CHECK="${CONFIG_CHECK} ..."` expansion is evaluated
+  as a bounded append, covering BlueZ's conditional mesh and test policy.
+- Quoted `MERGE_TYPE` source, binary, and build-only comparisons are evaluated
+  from Maize's explicit merge context, covering bubblewrap and Chromium's
+  eclass policy.
+- Combined `declare` flags, quoted associative-array keys, and the local reset
+  preceding a bounded append loop cover Python's static kernel policy form.
+
+Maize carries consumer contract fixtures for these forms and continues to
+reject repeated or non-leading self references as unresolved dynamic policy.
+No known Gentooling API gap now blocks installed-package kernel-policy
+evaluation; newly encountered shell-dependent policy remains explicit rather
+than being interpreted inside Maize.
