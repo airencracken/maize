@@ -48,7 +48,8 @@ func TestPackageKernelPolicyTranslatesActiveStaticRequirements(t *testing.T) {
 	if len(got) != 2 ||
 		got[0].Symbol.String() != "CONFIG_MODULES" ||
 		got[0].Action != recommend.ActionEnable ||
-		got[0].Desired != kernel.Module() ||
+		got[0].Desired != kernel.Yes() ||
+		!got[0].AnyEnabled ||
 		got[0].Disposition != domain.Required ||
 		!strings.Contains(got[0].Detail, "app-misc/example-1 explicitly requires CONFIG_MODULES") ||
 		!strings.Contains(got[0].Detail, "USE=modules is enabled during pkg_setup") ||

@@ -14,12 +14,23 @@ import (
 func CandidateConfig(inspection Inspection) (kernel.Config, error) {
 	states := make(map[kernel.Symbol]kernel.State, len(inspection.Recommendations))
 	for _, item := range inspection.Recommendations {
-		if previous, exists := states[item.Symbol]; exists && previous != item.Desired {
+		desired := item.Desired
+		if current, found := inspection.CurrentConfig.Get(item.Symbol); found && stateSatisfies(current.State, desired) {
+			desired = current.State
+		}
+		if previous, exists := states[item.Symbol]; exists && previous != desired {
+			if stateSatisfies(previous, desired) {
+				continue
+			}
+			if stateSatisfies(desired, previous) {
+				states[item.Symbol] = desired
+				continue
+			}
 			return kernel.Config{}, fmt.Errorf(
 				"conflicting desired states for %s", item.Symbol.String(),
 			)
 		}
-		states[item.Symbol] = item.Desired
+		states[item.Symbol] = desired
 	}
 	return inspection.CurrentConfig.WithStates(states)
 }
@@ -37,12 +48,13 @@ func ValidateRequiredRecommendations(
 			continue
 		}
 		entry, found := validation.Config.Get(item.Symbol)
-		if found && stateSatisfies(entry.State, item.Desired) {
-			continue
-		}
 		resolved := kernel.No()
 		if found {
 			resolved = entry.State
+		}
+		if stateSatisfies(resolved, item.Desired) ||
+			(item.AnyEnabled && (resolved.Kind == kernel.StateYes || resolved.Kind == kernel.StateModule)) {
+			continue
 		}
 		unsatisfied = append(unsatisfied, fmt.Sprintf(
 			"%s requested %s but target resolved %s",

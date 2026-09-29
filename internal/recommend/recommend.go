@@ -32,10 +32,12 @@ type Recommendation struct {
 	Symbol      kernel.Symbol
 	Current     *kernel.State
 	Desired     kernel.State
-	Action      Action
-	Detail      string
-	Evidence    []domain.Evidence
-	Provenance  []domain.Provenance
+	// AnyEnabled accepts either y or m after target Kconfig normalization.
+	AnyEnabled bool
+	Action     Action
+	Detail     string
+	Evidence   []domain.Evidence
+	Provenance []domain.Provenance
 }
 
 // Kernel converts resolved capability decisions into deterministic symbol

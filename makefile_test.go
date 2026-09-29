@@ -28,7 +28,7 @@ func TestMakefileExposesDocumentedDevelopmentContract(t *testing.T) {
 	) {
 		t.Error("check target does not run the complete validation contract")
 	}
-	if !strings.Contains(makefile, `-buildvcs=false -o "$(BIN_DIR)/maize" ./cmd/maize`) {
+	if !strings.Contains(makefile, `-buildvcs=false -o "$(BIN_DIR)/maize" -ldflags="-X main.version=$(VERSION)" ./cmd/maize`) {
 		t.Error("build target does not compile the maize command")
 	}
 }

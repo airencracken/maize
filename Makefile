@@ -1,4 +1,5 @@
 GO ?= go
+VERSION ?= 0.1.0
 BIN_DIR ?= bin
 DOC_DIR ?= build/docs
 GOCACHE ?= /tmp/maize-go-build
@@ -19,7 +20,7 @@ all: check build
 
 build:
 	mkdir -p "$(BIN_DIR)"
-	$(GO) build -buildvcs=false -o "$(BIN_DIR)/maize" ./cmd/maize
+	$(GO) build -buildvcs=false -o "$(BIN_DIR)/maize" -ldflags="-X main.version=$(VERSION)" ./cmd/maize
 
 check: fmt-check mod-check completion-check docs-check vet test test-race
 
@@ -44,7 +45,7 @@ fmt-check:
 	fi
 
 install:
-	$(GO) install ./cmd/maize
+	$(GO) install -ldflags="-X main.version=$(VERSION)" ./cmd/maize
 
 install-docs: docs
 	mkdir -p "$(DESTDIR)$(BASH_COMPLETION_DIR)" "$(DESTDIR)$(MANDIR)/man1" "$(DESTDIR)$(INFODIR)"

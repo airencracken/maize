@@ -143,4 +143,7 @@ explicit destination and use atomic replacement. Kernel validation does not
 modify the selected source tree. Maize never shells out to package-querying
 tools; Gentoo package state is consumed through Gentooling Go APIs.
 
+@section version
+@command{maize --version} reports the executable release version.
+
 @bye

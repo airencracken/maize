@@ -2,4 +2,4 @@ module github.com/airencracken/maize
 
 go 1.26
 
-require github.com/airencracken/gentooling v0.10.2
+require github.com/airencracken/gentooling v0.11.1

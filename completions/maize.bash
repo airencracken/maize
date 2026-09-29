@@ -15,7 +15,7 @@ _maize()
 	fi
 
 	if (( COMP_CWORD == 1 )); then
-		COMPREPLY=( $(compgen -W "inspect generate migrate check impact observe help" -- "$cur") )
+		COMPREPLY=( $(compgen -W "inspect generate migrate check impact observe version help --version" -- "$cur") )
 		return
 	fi
 

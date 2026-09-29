@@ -114,6 +114,15 @@ func ReadSystemSnapshotForKernel(
 	}
 	for _, installed := range snapshot.Installed.Packages {
 		candidate, found := matchingCandidate(snapshot.Candidates.Candidates, installed)
+		if slices.Contains(installed.Inherited, "linux-info") &&
+			(!found || !slices.Contains(candidate.Inherited, "linux-info")) {
+			result.DynamicKernelPolicy = append(result.DynamicKernelPolicy, DynamicKernelPolicy{
+				Package: installed.ID, Origin: "installed package", Function: "pkg_setup",
+				Reason:     "installed linux-info kernel requirements are unavailable in the matching repository version",
+				Provenance: domain.Provenance{Kind: domain.SourcePackage, Source: installed.ID.CPV(), Detail: "installed INHERITED includes linux-info"},
+			})
+			continue
+		}
 		if !found || !slices.Contains(candidate.Inherited, "linux-info") {
 			continue
 		}

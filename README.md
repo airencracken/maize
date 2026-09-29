@@ -1,9 +1,9 @@
 # Maize
 
-Maize generates and migrates optimized Linux kernel configurations for Gentoo.
-It combines current and previously observed hardware, Portage state, installed
-package USE flags, operator profiles, an existing kernel configuration, and the
-target kernel's Kconfig model.
+Maize proposes and explains Linux kernel configuration changes for Gentoo.
+It starts with your existing configuration, reads installed-package and USE
+requirements through Gentooling, and validates a separate proposal with the
+selected kernel tree's Kconfig tools.
 
 Maize is under active development. Its first executable pipeline is
 `maize inspect`: it reads a consistent Gentoo system snapshot, walks current
@@ -58,6 +58,14 @@ loaded modules, and known package policy. Both preserve the existing config,
 write a separate proposal, and refuse unresolved dynamic package policy. A
 refusal names affected packages and reasons; `--verbose` includes every
 expression and source location.
+
+Generation preserves satisfying built-in drivers and rejects an output that
+aliases the input, including symlinks and hard links. Missing installed-package
+kernel policy blocks generation. Review the printed changes against your
+working configuration; `--verbose` shows the full diff and Kconfig adjustments.
+Target validation does not establish compilation or bootability. Boot storage,
+initramfs and firmware coverage, operator profiles, and build automation remain
+planned work.
 
 With no artifact overrides, `migrate` loads the running kernel configuration,
 discovers versioned source trees below `/usr/src`, selects the newest release

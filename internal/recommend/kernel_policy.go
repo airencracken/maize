@@ -26,7 +26,9 @@ func PackageKernelPolicy(
 		if err != nil {
 			return nil, fmt.Errorf("package kernel requirement %d: %w", index, err)
 		}
-		desired := kernel.Module()
+		// y is a valid initial request for both bool and tristate symbols.
+		// Kconfig may resolve a tristate to m; enabled policy accepts either.
+		desired := kernel.Yes()
 		if requirement.Expectation == maizegentoo.KernelDisabled {
 			desired = kernel.No()
 		} else if entry, found := config.Get(symbol); found &&
@@ -40,7 +42,8 @@ func PackageKernelPolicy(
 		item := Recommendation{
 			Capability: "package.kernel-policy", Disposition: disposition,
 			Symbol: symbol, Desired: desired,
-			Detail: packageKernelExplanation(requirement, symbol),
+			AnyEnabled: requirement.Expectation != maizegentoo.KernelDisabled,
+			Detail:     packageKernelExplanation(requirement, symbol),
 			Evidence: []domain.Evidence{{
 				Kind: domain.SourcePackage, Source: requirement.Package.CPV(),
 				Detail:     packageKernelExplanation(requirement, symbol),

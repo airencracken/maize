@@ -24,10 +24,10 @@ Stable vocabulary shared by the application: capabilities, evidence,
 requirements, desired states, confidence, provenance, conflicts, and decisions.
 This package must not know how evidence was collected.
 
-### `internal/profile`
+### Planned profile integration
 
-Loads versioned TOML profiles, resolves inheritance, validates policy, and
-compiles stable capabilities into domain requirements.
+Versioned TOML profiles and inheritance are planned. There is currently no
+`internal/profile` package or implemented profile loader.
 
 ### `internal/gentooling`
 
@@ -47,11 +47,11 @@ Missing functionality is implemented and exported by Gentooling, normally by
 extracting it from Arise, then consumed by Maize. The architecture test for
 this package rejects imports of `os/exec`.
 
-### `internal/gentoo`
+### Planned boot integration
 
-Owns kernel-specific Gentoo integration not provided by Arise: selected kernel
-sources, distribution kernel configuration, initramfs policy, boot integration,
-and out-of-tree module compatibility.
+Source-tree discovery is implemented in `internal/kernel`. Complete initramfs,
+boot, firmware, and out-of-tree module policy remain planned; there is currently
+no `internal/gentoo` package.
 
 ### `internal/hardware`
 
@@ -78,11 +78,12 @@ error cannot return a partial plan.
 Produces deterministic human-readable output and versioned JSON. JSON schemas
 are public compatibility contracts.
 
-### `internal/kernel/runner`
+### Kernel command execution
 
-The future command runner should be a subpackage of the kernel boundary. It
-runs target Kconfig commands in isolated output directories, captures resulting
-changes, and never mutates the source tree or operator's input configuration.
+`internal/kernel` runs target Kconfig commands in isolated output directories
+and captures resulting changes. Generation preserves the input configuration
+and writes a distinct output. Kernel compilation and installation remain
+planned work.
 
 ## Current implementation boundary
 
@@ -102,7 +103,11 @@ translates reviewed installed-package and recorded-USE rules into
 capabilities, resolves them, maps them to curated kernel symbols, and emits
 deterministic text or versioned JSON. This pipeline is read-only. Hardware is
 reported with provenance but is not yet translated into complete Kconfig
-requirements, and target-Kconfig validation remains pending.
+requirements. Target-Kconfig validation is implemented for generation and
+migration. Normal generation has seven curated package rules mapped to ten
+symbols, plus recovered static installed-package kernel policy. Unavailable
+installed linux-info policy blocks generation. A satisfying built-in state is
+preserved when a recommendation only requires enabled driver support.
 
 ### `cmd/maize`
 

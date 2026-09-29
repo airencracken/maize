@@ -25,7 +25,9 @@ import (
 	"github.com/airencracken/maize/internal/terminal"
 )
 
-const usage = `maize generates and migrates optimized Gentoo kernel configurations
+var version = "0.1.0"
+
+const usage = `maize proposes and explains Gentoo kernel configuration changes
 
 Usage:
   maize inspect [--root /] [--config PATH] [--format text|json]
@@ -35,6 +37,7 @@ Usage:
   maize check [inspection options]
   maize impact --config PATH [inspection options]
   maize observe --output PATH [--root /]
+  maize --version
 `
 
 func run(args []string, stdout, stderr io.Writer) int {
@@ -44,6 +47,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 
 	switch args[0] {
+	case "--version", "version":
+		if len(args) != 1 {
+			fmt.Fprintln(stderr, "maize version accepts no arguments")
+			return 2
+		}
+		fmt.Fprintf(stdout, "maize %s\n", version)
+		return 0
 	case "inspect":
 		return runInspect(args[1:], stdout, stderr)
 	case "generate":
@@ -306,6 +316,10 @@ func runGenerate(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "generate output: %v\n", err)
 		return 1
 	}
+	if err := fileutil.RequireDistinctPaths(inspection.ConfigSource.Path, output); err != nil {
+		fmt.Fprintf(stderr, "generate output: %v\n", err)
+		return 1
+	}
 	fmt.Fprintln(progress, "generate: writing validated configuration atomically")
 	if err := fileutil.WriteAtomic(output, 0o644, validation.Config.Write); err != nil {
 		fmt.Fprintf(stderr, "generate output: %v\n", err)
@@ -316,6 +330,14 @@ func runGenerate(args []string, stdout, stderr io.Writer) int {
 		style.BoldGreen("wrote"), style.Cyan(output),
 	)
 	fmt.Fprintf(stdout, "target Kconfig resolved %d requested symbol changes\n", len(validation.Changes))
+	changeLimit := 12
+	if verbose {
+		changeLimit = 0
+	}
+	if err := report.WriteGenerationChanges(stdout, inspection.CurrentConfig, validation.Config, inspection.Recommendations, changeLimit); err != nil {
+		fmt.Fprintf(stderr, "generate report: %v\n", err)
+		return 1
+	}
 	if experimental || minimize {
 		strategy := "best guess"
 		if minimize {
