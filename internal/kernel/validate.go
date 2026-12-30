@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 )
 
 const validationOutputLimit = 1024 * 1024
@@ -45,17 +46,62 @@ func validateTarget(
 	if err := ctx.Err(); err != nil {
 		return TargetValidation{}, err
 	}
-	resolvedTree, err := validateKernelTree(tree)
+	session, err := NewValidationSession(tree)
 	if err != nil {
 		return TargetValidation{}, err
 	}
-	output, err := os.MkdirTemp("", "maize-kconfig-")
-	if err != nil {
-		return TargetValidation{}, fmt.Errorf("create isolated Kconfig output: %w", err)
-	}
-	defer os.RemoveAll(output)
+	defer session.Close()
+	return session.validate(ctx, candidate, runner)
+}
 
+// ValidationSession reuses only the private build directory. Each evaluation
+// starts from the caller's full input, never a previous resolution.
+type ValidationSession struct {
+	mu           sync.Mutex
+	tree, output string
+}
+
+func NewValidationSession(tree string) (*ValidationSession, error) {
+	resolved, err := validateKernelTree(tree)
+	if err != nil {
+		return nil, err
+	}
+	dir, err := os.MkdirTemp("", "maize-kconfig-")
+	if err != nil {
+		return nil, fmt.Errorf("create isolated Kconfig output: %w", err)
+	}
+	return &ValidationSession{tree: resolved, output: dir}, nil
+}
+
+func (s *ValidationSession) Close() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.output == "" {
+		return nil
+	}
+	err := os.RemoveAll(s.output)
+	s.output = ""
+	return err
+}
+
+func (s *ValidationSession) Validate(ctx context.Context, candidate Config) (TargetValidation, error) {
+	return s.validate(ctx, candidate, execRunner{})
+}
+
+func (s *ValidationSession) validate(ctx context.Context, candidate Config, runner commandRunner) (TargetValidation, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return TargetValidation{}, err
+	}
+	if s.output == "" {
+		return TargetValidation{}, fmt.Errorf("Kconfig session is closed")
+	}
+	output, resolvedTree := s.output, s.tree
 	configPath := filepath.Join(output, ".config")
+	if err := os.Remove(configPath); err != nil && !os.IsNotExist(err) {
+		return TargetValidation{}, err
+	}
 	file, err := os.OpenFile(configPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return TargetValidation{}, fmt.Errorf("create candidate config: %w", err)
@@ -69,6 +115,7 @@ func validateTarget(
 		return TargetValidation{}, fmt.Errorf("close candidate config: %w", closeErr)
 	}
 
+	directory := output
 	executable := filepath.Join(resolvedTree, "scripts", "kconfig", "conf")
 	args := []string{"--olddefconfig", filepath.Join(resolvedTree, "Kconfig")}
 	architecture, err := hostKernelArchitecture()
@@ -85,6 +132,7 @@ func validateTarget(
 	}
 	if info, statErr := os.Stat(executable); statErr != nil || !info.Mode().IsRegular() ||
 		info.Mode().Perm()&0o111 == 0 {
+		directory = resolvedTree
 		executable = "make"
 		args = []string{
 			"-s", "-C", resolvedTree, "O=" + output,
@@ -92,7 +140,7 @@ func validateTarget(
 		}
 		environment = nil
 	}
-	if err := runner.Run(ctx, resolvedTree, executable, args, environment); err != nil {
+	if err := runner.Run(ctx, directory, executable, args, environment); err != nil {
 		return TargetValidation{}, fmt.Errorf("target olddefconfig: %w", err)
 	}
 	validatedFile, err := os.Open(configPath)
@@ -194,7 +242,17 @@ func (execRunner) Run(
 ) error {
 	command := exec.CommandContext(ctx, executable, args...)
 	command.Dir = directory
-	command.Env = append(os.Environ(), environment...)
+	// Inherited overrides could redirect generated files outside the session.
+	command.Env = []string{}
+	for _, entry := range os.Environ() {
+		name, _, _ := strings.Cut(entry, "=")
+		switch name {
+		case "KCONFIG_AUTOCONFIG", "KCONFIG_AUTOHEADER", "KCONFIG_RUSTCCFG", "KCONFIG_CONFIG", "KCONFIG_TRISTATE", "KCONFIG_OVERWRITECONFIG":
+			continue
+		}
+		command.Env = append(command.Env, entry)
+	}
+	command.Env = append(command.Env, environment...)
 	output := &limitedBuffer{remaining: validationOutputLimit}
 	command.Stdout = output
 	command.Stderr = output

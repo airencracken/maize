@@ -51,3 +51,74 @@ func TestReviewCLI(t *testing.T) {
 		t.Fatal("invalid options succeeded")
 	}
 }
+
+func TestLiveCLISeparateBaselineAndRefusal(t *testing.T) {
+	root := t.TempDir()
+	tree := filepath.Join(root, "linux-6.12")
+	if err := os.MkdirAll(filepath.Join(tree, "scripts/kconfig"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	// Normalize OLD away in both runs. MODULES is selectable, and the
+	// hidden feature disappears only when its parent is disabled.
+	for name, body := range map[string]string{
+		"Kconfig":  "config MODULES\n bool \"Module support\"\nconfig HIDDEN\n bool\n depends on MODULES\nconfig STATIC\n bool\n select MODULES\n",
+		"Makefile": "all:\n",
+		"scripts/kconfig/conf": `#!/bin/sh
+if grep -q '^# CONFIG_MODULES is not set' "$KCONFIG_CONFIG"; then
+	printf '# CONFIG_MODULES is not set\nCONFIG_STATIC=y\n' > "$KCONFIG_CONFIG" || exit 1
+else
+	printf 'CONFIG_MODULES=y\nCONFIG_STATIC=y\nCONFIG_HIDDEN=y\n' > "$KCONFIG_CONFIG" || exit 1
+fi
+`,
+	} {
+		if err := os.WriteFile(filepath.Join(tree, name), []byte(body), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	input := filepath.Join(root, "old")
+	const body = "CONFIG_MODULES=y\nCONFIG_STATIC=y\nCONFIG_OLD=y\n"
+	if err := os.WriteFile(input, []byte(body), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var out, diag bytes.Buffer
+	call := func(args ...string) int {
+		out.Reset()
+		diag.Reset()
+		return run(append([]string{"review", "--root", root, "--baseline", input, "--config", input, "--kernel-tree", tree}, args...), &out, &diag)
+	}
+	if call("--set", "MODULES=n") == 0 || call("--live", "--set", "MODULES=m") == 0 || call("--live", "--set", "BOGUS=y") == 0 {
+		t.Fatal("accepted invalid live input")
+	}
+	if call("--live", "--set", "MODULES=n", "--json") != 0 {
+		t.Fatal(diag.String())
+	}
+	var got review.Report
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil || got.Preview == nil || got.Schema != "maize.review/v2" {
+		t.Fatal(err, out.String())
+	}
+	if len(got.Preview.Changes) != 2 || got.Preview.Changes[0].Boot == "" || got.Preview.Changes[1].Symbol != "CONFIG_HIDDEN" || got.Preview.Changes[1].Requested != "" {
+		t.Fatal(got.Preview)
+	}
+	dest := filepath.Join(root, "fragment")
+	if call("--live", "--set", "STATIC=n", "--output", dest) == 0 {
+		t.Fatal("exported rejected edit")
+	}
+	if !strings.Contains(out.String(), "CONFIG_STATIC   y -> y   rejected n") || strings.Contains(out.String(), "Created") {
+		t.Fatal(out.String(), diag.String())
+	}
+	if call("--live", "--set", "STATIC=n", "--output", dest, "--json") == 0 || json.Unmarshal(out.Bytes(), &got) != nil || got.Preview.Rejected != 1 || !strings.Contains(diag.String(), "cannot export") {
+		t.Fatal(out.String(), diag.String())
+	}
+	if _, err := os.Stat(dest); !os.IsNotExist(err) {
+		t.Fatal("output created")
+	}
+	if call("--live", "--set", "MODULES=n", "--output", dest) != 0 || !strings.Contains(out.String(), "indirect") {
+		t.Fatal(out.String(), diag.String())
+	}
+	if data, err := os.ReadFile(dest); err != nil || string(data) != "# CONFIG_MODULES is not set\n" {
+		t.Fatal(err, string(data))
+	}
+	if data, err := os.ReadFile(input); err != nil || string(data) != body {
+		t.Fatal("input modified")
+	}
+}

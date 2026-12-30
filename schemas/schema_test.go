@@ -14,6 +14,7 @@ func TestInspectSchemaIsValidAndRequiresPublicContractFields(t *testing.T) {
 		path     string
 		required []string
 	}{
+		{"maize.review.v2.schema.json", []string{"schema", "sources", "boot", "warnings", "rows", "pending", "preview"}},
 		{"maize.review.v1.schema.json", []string{"schema", "sources", "boot", "warnings", "rows", "pending"}},
 		{"maize.rescue.v1.schema.json", []string{"schema", "binary", "arise_sha256", "created"}},
 		{"maize.inspect.v1.schema.json", []string{

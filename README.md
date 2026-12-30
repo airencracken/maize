@@ -138,6 +138,39 @@ Maize displays literal GRUB, Syslinux, Extlinux, and Boot Loader Specification
 entries. It matches versioned kernel filenames to saved releases. It cannot
 infer the active boot choice or evaluate scripts.
 
+### Preview a driver change with Kconfig
+
+Choose a **trusted** kernel tree. Adding `--live` runs the tree's Kconfig
+tools and may run make. Without `--live`, review only reads the tree.
+
+```sh
+bin/maize-tui review --live --kernel-tree /usr/src/linux --tui --symbol BLK_DEV_NVME
+maize review --live --kernel-tree /usr/src/linux --set BLK_DEV_NVME=m
+maize review --live --kernel-tree /usr/src/linux --set BLK_DEV_INITRD=n --json
+```
+
+Press `y`, `m`, or `n` to request a built-in, module, or disabled setting.
+Press `v` to see other symbols that moved, package requirements that became
+unmet, and early boot checks. Press `v` again to return and `u` to undo.
+For a rejected request, check the displayed dependency and selection rules.
+Conditions on a rule may be inactive.
+
+Maize resolves the original target and every edited copy in the same private
+build directory. It only shows the effects of your edits. It takes one
+installed-package snapshot and reuses the last eight successful previews.
+Restart review after changing the tree, compiler, or installed packages.
+Missing or incomplete package evidence is reported. Check the actual
+storage path and initramfs contents before switching kernels.
+
+Repeat `--set` for multiple edits. Explicit settings override `--take`.
+In `maize.review/v2`, inspect `preview.changes` and `preview.rejected`.
+Check `preview.package_evidence.available` before using the package counts.
+A missing before or after value means absent. An effect without a request
+was indirect. A preview can succeed with rejected requests. Fragment
+export requires all requested values to survive Kconfig. Rejected exports
+still print the preview and exit with status 1. The fragment includes only the
+requests, so still resolve the fragment against the intended target.
+
 ## Build a rescue image
 
 ```sh

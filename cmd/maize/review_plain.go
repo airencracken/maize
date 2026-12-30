@@ -9,7 +9,7 @@ import (
 	"github.com/airencracken/maize/internal/review"
 )
 
-func reviewUI(*review.Report, string, bool, string, io.Writer) error {
+func reviewUI(review.Options, *review.Report, string, bool, string, io.Writer) error {
 	return errors.New("interactive review requires make tui. Use maize review --symbol NAME or --json in this build")
 }
 

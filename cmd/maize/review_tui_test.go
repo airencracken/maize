@@ -3,6 +3,9 @@
 package main
 
 import (
+	"github.com/airencracken/maize/internal/kernel"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -55,5 +58,58 @@ func TestReviewKeys(t *testing.T) {
 				t.Fatalf("line exceeds %d: %s", width, line)
 			}
 		}
+	}
+}
+
+func TestPreviewDiscardsStaleResults(t *testing.T) {
+	r := &review.Report{Schema: "maize.review/v2", Sources: []review.Source{{ID: "base"}, {ID: "target"}},
+		Rows:    []review.Row{{Symbol: "CONFIG_FOO", Values: map[string]string{"base": "y", "target": "m"}, Change: "changed"}},
+		Pending: map[string]string{}}
+	d := &desk{report: r, width: 100, height: 24}
+	d.evaluate = func(req map[kernel.Symbol]kernel.State) (*review.Preview, error) {
+		return &review.Preview{Rejected: len(req)}, nil
+	}
+	d.filter()
+	first := d.Init()
+	if _, cmd := d.Update(tea.KeyPressMsg{Code: tea.KeySpace}); cmd != nil || r.Pending["CONFIG_FOO"] != "base" {
+		t.Fatal("expected queued change")
+	}
+	_, second := d.Update(first())
+	if r.Preview != nil || second == nil {
+		t.Fatal("stale result accepted")
+	}
+	if err := writeFragment(r, filepath.Join(t.TempDir(), "blocked")); err == nil {
+		t.Fatal("export during evaluation")
+	}
+	d.Update(second())
+	if r.Preview.Rejected != 1 || d.busy {
+		t.Fatal("new result lost")
+	}
+	d.Update(tea.KeyPressMsg{Code: 'v', Text: "v"})
+	if !strings.Contains(d.render(), "1 rejected") {
+		t.Fatal(d.render())
+	}
+}
+
+func TestLivePreviewCacheTracksValuesAndRetriesFailures(t *testing.T) {
+	r := &review.Report{Sources: []review.Source{{ID: "base"}, {ID: "target"}}, Rows: []review.Row{
+		{Symbol: "CONFIG_FOO", Values: map[string]string{"base": "y", "target": "n"}},
+	}, Pending: map[string]string{}}
+	calls := 0
+	d := &desk{report: r, evaluate: func(req map[kernel.Symbol]kernel.State) (*review.Preview, error) {
+		calls++
+		if calls == 1 {
+			return nil, os.ErrInvalid
+		}
+		return &review.Preview{Release: req["FOO"].ConfigValue()}, nil
+	}}
+	for _, id := range []string{"base", "base", "set:m", "set:y"} {
+		r.Pending["CONFIG_FOO"] = id
+		if cmd := d.refresh(); cmd != nil {
+			d.Update(cmd())
+		}
+	}
+	if calls != 3 || r.Preview == nil || r.Preview.Release != "y" || d.failure != "" {
+		t.Fatal(calls, r.Preview, d.failure)
 	}
 }

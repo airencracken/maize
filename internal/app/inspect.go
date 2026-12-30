@@ -92,6 +92,12 @@ func InspectSystemForKernel(
 	return inspectWithInputs(ctx, paths, environment, config, source, inventory, consistency, targetKernelRelease)
 }
 
+// InspectPackages evaluates installed policy without sampling the host's
+// hardware or reloading the caller's selected kernel configuration.
+func InspectPackages(ctx context.Context, root, release string, config kernel.Config) (Inspection, error) {
+	return inspectWithInputs(ctx, shared.DefaultSystemPaths(root), nil, config, kernel.ConfigSource{}, hardware.Inventory{}, maizegentoo.SnapshotStabilized, release)
+}
+
 func inspectWithInputs(
 	ctx context.Context,
 	paths shared.SystemPaths,

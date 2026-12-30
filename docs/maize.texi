@@ -53,6 +53,19 @@ maize review --config maize.config --symbol EXT4_FS --json
 maize review --config maize.config --take EXT4_FS=base --output restore.fragment
 @end example
 
+Use @option{--live} with a trusted @option{--kernel-tree} to execute
+the target Kconfig tools.  Press @kbd{y}, @kbd{m}, or @kbd{n} to edit
+and @kbd{v} to see direct and indirect changes, package requirements,
+and early boot warnings.  Restart after changing the tree or installed
+packages.  Maize refuses to export a fragment containing rejected edits.
+
+@example
+maize review --live --kernel-tree /usr/src/linux --set BLK_DEV_NVME=m --json
+@end example
+
+Check @code{preview.rejected} in @code{maize.review/v2} even if the preview
+succeeded.  Verify storage support in a boot test.
+
 @section rescue
 
 Preview with @command{maize rescue --dracut RELEASE} or

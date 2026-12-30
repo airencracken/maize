@@ -3,21 +3,36 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"strings"
+	"sync"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 	"golang.org/x/term"
 
+	"github.com/airencracken/maize/internal/kernel"
 	"github.com/airencracken/maize/internal/review"
 )
 
+// Cache successful previews only for this desk's fixed input snapshot.
+type evaluated struct {
+	requests map[kernel.Symbol]kernel.State
+	preview  *review.Preview
+}
+
 type desk struct {
+	cache                              []evaluated
+	evaluate                           func(map[kernel.Symbol]kernel.State) (*review.Preview, error)
+	revision                           int
+	busy, effects                      bool
+	failure                            string
 	report                             *review.Report
 	items                              []int
 	width, height, pos, source, offset int
@@ -25,18 +40,85 @@ type desk struct {
 	search, all, boot, pending, plain  bool
 }
 
-func reviewUI(r *review.Report, q string, all bool, path string, w io.Writer) error {
+func reviewUI(opts review.Options, r *review.Report, q string, all bool, path string, w io.Writer) error {
 	f, ok := w.(*os.File)
 	if !ok || !term.IsTerminal(int(os.Stdin.Fd())) || !term.IsTerminal(int(f.Fd())) {
 		return errors.New("interactive review needs a terminal. Try --json")
 	}
 	_, plain := os.LookupEnv("NO_COLOR")
 	d := &desk{report: r, query: q, all: all, output: path, plain: plain}
+	if opts.Live {
+		ctx, cancel := context.WithCancel(context.Background())
+		var mu sync.Mutex
+		var session *review.Simulator
+		defer func() {
+			cancel()
+			mu.Lock()
+			defer mu.Unlock()
+			if session != nil {
+				session.Close()
+			}
+		}()
+		d.evaluate = func(requests map[kernel.Symbol]kernel.State) (*review.Preview, error) {
+			mu.Lock()
+			defer mu.Unlock()
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			if session == nil {
+				created, err := review.NewSimulator(ctx, r, opts)
+				if err != nil {
+					return nil, err
+				}
+				session = created
+			}
+			return session.Run(ctx, requests)
+		}
+	}
 	d.filter()
 	_, err := tea.NewProgram(d, tea.WithOutput(w)).Run()
 	return err
 }
-func (d *desk) Init() tea.Cmd { return nil }
+
+type resolvedMsg struct {
+	requests map[kernel.Symbol]kernel.State
+	revision int
+	preview  *review.Preview
+	err      error
+}
+
+func (d *desk) Init() tea.Cmd { return d.refresh() }
+
+// Keep one evaluation in flight. Superseded requests collapse into a
+// single evaluation of the most recent snapshot.
+func (d *desk) refresh() tea.Cmd {
+	if d.evaluate == nil {
+		return nil
+	}
+	d.revision++
+	d.report.Preview = nil
+	d.failure = ""
+	if d.busy {
+		return nil
+	}
+	requests, err := d.report.Requests()
+	if err != nil {
+		d.failure = safe(err.Error())
+		return nil
+	}
+	for _, hit := range d.cache {
+		if maps.Equal(requests, hit.requests) {
+			d.report.Preview = hit.preview
+			return nil
+		}
+	}
+	d.busy = true
+	rev, run := d.revision, d.evaluate
+	return func() tea.Msg {
+		p, err := run(requests)
+		return resolvedMsg{requests: requests, revision: rev, preview: p, err: err}
+	}
+}
 
 func (d *desk) filter() {
 	d.items = d.items[:0]
@@ -57,6 +139,22 @@ func (d *desk) filter() {
 
 func (d *desk) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch k := msg.(type) {
+	case resolvedMsg:
+		d.busy = false
+		if k.revision != d.revision {
+			return d, d.refresh()
+		}
+		if k.err != nil {
+			d.failure = safe(k.err.Error())
+		} else {
+			if len(d.cache) >= 8 {
+				copy(d.cache, d.cache[1:])
+				d.cache = d.cache[:7]
+			}
+			d.cache = append(d.cache, evaluated{requests: k.requests, preview: k.preview})
+			d.report.Preview = k.preview
+		}
+		return d, nil
 	case tea.WindowSizeMsg:
 		d.width, d.height = k.Width, k.Height
 	case tea.KeyPressMsg:
@@ -88,17 +186,28 @@ func (d *desk) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if key == "q" {
 			return d, tea.Quit
 		}
+		if d.evaluate != nil && (key == "v" || key == "esc" && d.effects) {
+			d.effects = !d.effects
+			d.boot = false
+			d.offset = 0
+			return d, nil
+		}
 		if key == "b" || key == "esc" && d.boot {
+			d.effects = false
 			d.boot = !d.boot
 			d.offset = 0
 			return d, nil
 		}
-		if d.boot {
+		if d.boot || d.effects {
 			switch key {
 			case "j", "down":
 				d.offset++
 			case "k", "up":
 				d.offset = max(0, d.offset-1)
+			case "J", "pgdown":
+				d.offset += max(1, d.height-7)
+			case "K", "pgup":
+				d.offset = max(0, d.offset-max(1, d.height-7))
 			case "g":
 				d.offset = 0
 			}
@@ -143,6 +252,18 @@ func (d *desk) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "ctrl+u":
 			d.offset = max(0, d.offset-1)
 			return d, nil
+		case "y", "m", "n":
+			if d.evaluate == nil {
+				d.message = "Use --live --kernel-tree PATH for direct edits."
+				return d, nil
+			}
+			if len(d.items) == 0 {
+				return d, nil
+			}
+			if err := d.report.Set(d.report.Rows[d.items[d.pos]].Symbol, key); err != nil {
+				d.message = safe(err.Error())
+				return d, nil
+			}
 		case "space", " ", "u":
 			if len(d.items) == 0 {
 				return d, nil
@@ -165,12 +286,15 @@ func (d *desk) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			} else if err := writeFragment(d.report, d.output); err != nil {
 				d.message = safe(err.Error())
 			} else {
-				d.message = "Wrote unvalidated fragment  " + safe(d.output)
+				d.message = "Wrote fragment  " + safe(d.output)
 			}
 		}
 		d.offset = 0
 		switch key {
-		case "esc", "a", "p", "/", "space", " ", "u":
+		case "space", " ", "u", "y", "m", "n":
+			d.filter()
+			return d, d.refresh()
+		case "esc", "a", "p", "/":
 			d.filter()
 		default:
 			d.pos = min(d.pos, max(0, len(d.items)-1))
@@ -199,6 +323,17 @@ func fit(s string, n int) string {
 }
 func (d *desk) details(row review.Row) []string {
 	lines := []string{d.paint(gold, row.Symbol), safe(row.Prompt)}
+	if id := d.report.Pending[row.Symbol]; id != "" {
+		lines = append(lines, d.paint(mint, "Staged   "+safe(row.Value(id))))
+	}
+	if p := d.report.Preview; p != nil {
+		for _, e := range p.Changes {
+			if e.Symbol == row.Symbol {
+				lines = append(lines, effectLines(e)...)
+				break
+			}
+		}
+	}
 	for i, src := range d.report.Sources {
 		v := row.Values[src.ID]
 		if v == "" {
@@ -254,10 +389,23 @@ func (d *desk) render() string {
 	if d.pending {
 		mode = "Pending"
 	}
+	if d.effects {
+		mode = "Live effects"
+	}
 	if d.boot {
 		mode = "Sources and boot"
 	}
 	header := d.paint(gold, " MAIZE ") + " / " + mode + fmt.Sprintf("    %d matches    ", len(d.items)) + d.paint(mint, fmt.Sprintf("%d staged", len(d.report.Pending)))
+	if d.evaluate != nil {
+		status := "Resolving..."
+		if d.failure != "" {
+			status = "Error"
+		}
+		if p := d.report.Preview; p != nil {
+			status = fmt.Sprintf("%d effects   %d rejected", len(p.Changes), p.Rejected)
+		}
+		header = d.paint(gold, " MAIZE ") + " " + mode + fmt.Sprintf("   %d staged   ", len(d.report.Pending)) + d.paint(mint, status)
+	}
 	rule := d.paint(muted, strings.Repeat("─", w))
 	lines := []string{fit(header, w), rule}
 	body := h - 6
@@ -269,7 +417,21 @@ func (d *desk) render() string {
 		extra = 8
 	}
 	var detail []string
-	if d.boot {
+	if d.evaluate != nil {
+		hint = " y/m/n set   v effects   h/l source   space take   u undo   w write"
+	}
+	if d.effects {
+		left = 0
+		detail = previewLines(d.report.Preview)
+		if d.busy {
+			detail = []string{"Resolving staged changes with target Kconfig and package policy..."}
+		}
+		if d.failure != "" {
+			detail = []string{d.failure}
+		}
+		footer = " j/k scroll   J/K page   g top   v return   q quit"
+		hint = " Before and after use the same target Kconfig."
+	} else if d.boot {
 		detail = contextLines(d.report)
 		left = 0
 		footer = " j/k scroll   g top   b return   q quit"
@@ -303,7 +465,7 @@ func (d *desk) render() string {
 				values := ""
 				if extra > 0 {
 					for _, id := range []string{"base", "target", d.report.Pending[row.Symbol]} {
-						v := row.Values[id]
+						v := row.Value(id)
 						if id == "" {
 							v = " "
 						} else if v == "" {
@@ -347,6 +509,9 @@ func (d *desk) render() string {
 	}
 	if d.search {
 		header = " Find /" + d.query + "_   Enter finish   Esc clear"
+	}
+	if d.failure != "" {
+		header = " " + d.failure
 	}
 	if d.message != "" {
 		header = " " + d.message

@@ -32,7 +32,9 @@ func runReview(args []string, out, errOut io.Writer) int {
 	f.StringVar(&opts.Config, "config", "", "proposed config (default current)")
 	f.StringVar(&opts.Reference, "reference", "", "distribution kernel config (default newest other /boot/config-*-dist-bin)")
 	f.StringVar(&opts.Tree, "kernel-tree", "", "read Kconfig help and dependencies from this tree")
-	var history, takes reviewArgs
+	var history, takes, sets reviewArgs
+	f.BoolVar(&opts.Live, "live", false, "execute trusted --kernel-tree Kconfig to preview staged changes")
+	f.Var(&sets, "set", "stage SYMBOL=y|m|n for --live (repeatable)")
 	f.Var(&history, "history", "additional saved configuration, repeatable in h1, h2 order")
 	f.Var(&takes, "take", "stage SYMBOL=base|ref|h1|... from a recorded value (repeatable)")
 	output := f.String("output", "", "create a new fragment from staged changes only")
@@ -40,7 +42,7 @@ func runReview(args []string, out, errOut io.Writer) int {
 	query := f.String("symbol", "", "filter by symbol or prompt")
 	ui := f.Bool("tui", false, "review interactively (requires a tui build)")
 	format := f.String("format", "text", "text or json")
-	asJSON := f.Bool("json", false, "emit maize.review/v1")
+	asJSON := f.Bool("json", false, "emit JSON (maize.review/v2 with --live)")
 	verbose := f.Bool("verbose", false, "show every matching row and its explanation")
 	if err := f.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -53,6 +55,10 @@ func runReview(args []string, out, errOut io.Writer) int {
 	}
 	if f.NArg() != 0 || (*format != "text" && *format != "json") || (*ui && *format != "text") {
 		fmt.Fprintln(errOut, "Use maize review --help. Choose one of text, JSON, or --tui.")
+		return 2
+	}
+	if opts.Live && opts.Tree == "" || !opts.Live && len(sets) > 0 {
+		fmt.Fprintln(errOut, "Use --live --kernel-tree TRUSTED_TREE to evaluate edits. This executes kernel build tools.")
 		return 2
 	}
 	opts.History = history
@@ -72,12 +78,48 @@ func runReview(args []string, out, errOut io.Writer) int {
 			return 2
 		}
 	}
+	for _, item := range sets {
+		symbol, v, ok := strings.Cut(item, "=")
+		if !ok {
+			fmt.Fprintln(errOut, "Expected --set SYMBOL=y|m|n")
+			return 2
+		}
+		if err = r.Set(symbol, v); err != nil {
+			fmt.Fprintln(errOut, safe(err.Error()))
+			return 2
+		}
+	}
+	var sim *review.Simulator
+	if opts.Live && !*ui {
+		ctx := context.Background()
+		sim, err = review.NewSimulator(ctx, r, opts)
+		if err != nil {
+			fmt.Fprintln(errOut, safe(err.Error()))
+			return 1
+		}
+		defer sim.Close()
+		requests, e := r.Requests()
+		if e != nil {
+			fmt.Fprintln(errOut, safe(e.Error()))
+			return 1
+		}
+		r.Preview, err = sim.Run(ctx, requests)
+		if err != nil {
+			fmt.Fprintln(errOut, safe(err.Error()))
+			return 1
+		}
+	}
 	if *ui {
-		err = reviewUI(r, *query, *all, *output, out)
+		err = reviewUI(opts, r, *query, *all, *output, out)
 	} else {
+		var exportErr error
+		created := ""
 		if *output != "" {
-			if err = writeFragment(r, *output); err != nil {
-				fmt.Fprintln(errOut, safe(err.Error()))
+			exportErr = writeFragment(r, *output)
+			if exportErr == nil {
+				created = *output
+			} else if r.Preview == nil || r.Preview.Rejected == 0 {
+				fmt.Fprintln(errOut, safe(exportErr.Error()))
 				return 1
 			}
 		}
@@ -91,8 +133,9 @@ func runReview(args []string, out, errOut io.Writer) int {
 		if *format == "json" {
 			err = json.NewEncoder(out).Encode(r)
 		} else {
-			err = printReview(out, r, *verbose || *query != "", *output)
+			err = printReview(out, r, *verbose || *query != "", created)
 		}
+		err = errors.Join(err, exportErr)
 	}
 	if err != nil {
 		fmt.Fprintln(errOut, safe(err.Error()))
@@ -102,6 +145,9 @@ func runReview(args []string, out, errOut io.Writer) int {
 }
 
 func writeFragment(r *review.Report, path string) error {
+	if r.Schema == "maize.review/v2" && (r.Preview == nil || r.Preview.Rejected > 0) {
+		return errors.New("cannot export until Kconfig accepts all staged values")
+	}
 	body, err := r.Fragment()
 	if err != nil {
 		return err
@@ -139,6 +185,12 @@ func contextLines(r *review.Report) []string {
 func printReview(w io.Writer, r *review.Report, verbose bool, output string) error {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Kernel review   %d matching symbols   %d staged\n\n%s\n\n", len(r.Rows), len(r.Pending), strings.Join(contextLines(r), "\n"))
+	if r.Preview != nil {
+		for _, line := range previewLines(r.Preview) {
+			fmt.Fprintln(&b, line)
+		}
+		fmt.Fprintln(&b)
+	}
 	fmt.Fprint(&b, "Missing values are shown as -. A module may need to be in the initramfs for early boot.\n")
 	fmt.Fprintf(&b, "%-11s %-36s", "CHANGE", "SYMBOL")
 	for _, s := range r.Sources {
@@ -168,10 +220,14 @@ func printReview(w io.Writer, r *review.Report, verbose bool, output string) err
 		}
 	}
 	if len(r.Pending) > 0 {
-		fmt.Fprintln(&b, "\nStaged fragment (unvalidated)")
+		if r.Preview != nil {
+			fmt.Fprintln(&b, "\nStaged requests")
+		} else {
+			fmt.Fprintln(&b, "\nStaged fragment (unvalidated)")
+		}
 		for _, row := range r.Rows {
 			if id := r.Pending[row.Symbol]; id != "" {
-				fmt.Fprintf(&b, "  %s = %s   from %s\n", row.Symbol, safe(row.Values[id]), id)
+				fmt.Fprintf(&b, "  %s = %s   from %s\n", row.Symbol, safe(row.Value(id)), id)
 			}
 		}
 		if output != "" {
@@ -191,4 +247,59 @@ func (a *reviewArgs) Set(s string) error {
 	}
 	*a = append(*a, s)
 	return nil
+}
+
+func displayState(value string) string {
+	if value == "" {
+		return "absent"
+	}
+	return safe(value)
+}
+
+func effectLines(e review.Effect) []string {
+	line := fmt.Sprintf("%s   %s -> %s", e.Symbol, displayState(e.Before), displayState(e.After))
+	if e.Rejected {
+		line += "   rejected " + displayState(e.Requested)
+	} else if e.Requested != "" {
+		line += "   requested"
+	} else {
+		line += "   indirect"
+	}
+	lines := []string{line}
+	for _, hint := range e.Hints {
+		lines = append(lines, "  Check rule   "+safe(hint))
+	}
+	if e.Boot != "" {
+		lines = append(lines, "  Early boot   "+e.Boot)
+	}
+	for _, req := range e.Requirements {
+		label := "satisfied"
+		if !req.Satisfied {
+			label = "already unmet"
+			if req.WasSatisfied {
+				label = "newly unmet"
+			}
+		} else if !req.WasSatisfied {
+			label = "restored"
+		}
+		lines = append(lines, fmt.Sprintf("  %s   %s  %s", label, safe(req.Reason), safe(strings.Join(req.Sources, ", "))))
+	}
+	return lines
+}
+
+func previewLines(p *review.Preview) []string {
+	if p == nil {
+		return []string{"No current result."}
+	}
+	e := p.Evidence
+	evidence := "Unavailable. " + safe(e.Error)
+	if e.Available {
+		evidence = fmt.Sprintf("%d installed packages, %d unresolved rules, %d repository issues", e.Installed, e.UnresolvedRules, e.RepositoryIssues)
+	}
+	lines := []string{fmt.Sprintf("Kconfig   %s   %d effects   %d rejected", safe(p.Release), len(p.Changes), p.Rejected),
+		"Packages   " + evidence, "Early boot checks cover selected symbols only. Test the resulting image before switching.", ""}
+	for _, e := range p.Changes {
+		lines = append(lines, effectLines(e)...)
+	}
+	return lines
 }

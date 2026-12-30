@@ -42,6 +42,18 @@ The optional
 .B --tui
 build supports / to search, h and l to select a source, Space to stage,
 p for pending changes, w to write, b for boot entries, and q to quit.
+.PP
+To simulate a change, use
+.BR "maize review --live --kernel-tree /usr/src/linux --set BLK_DEV_NVME=m" .
+Use a trusted tree because this executes Kconfig tools and may invoke make.
+Repeat
+.B --set
+to request multiple settings.
+In the terminal view, press y, m, or n to edit and v to see the effects.
+Restart after changing the kernel tree or installed packages.
+Check rejected values, indirect changes, installed package requirements,
+and early boot warnings. An accepted edit does not guarantee bootability.
+Export refuses rejected requests.
 .TP
 .B rescue
 Preview a private rescue image with a trusted static Arise executable.

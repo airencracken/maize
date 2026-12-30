@@ -96,11 +96,11 @@ func TestValidateTargetPrefersTargetConfWithoutWritingSourceTree(t *testing.T) {
 			args []string,
 			environment []string,
 		) error {
-			if directory != tree || executable != conf ||
+			if directory == tree || executable != conf ||
 				!reflect.DeepEqual(args, []string{"--olddefconfig", filepath.Join(tree, "Kconfig")}) ||
 				len(environment) != 6 ||
 				!strings.HasPrefix(environment[0], "KCONFIG_CONFIG=") ||
-				environment[1] != "srctree="+tree {
+				environment[1] != "srctree="+tree || directory != filepath.Dir(strings.TrimPrefix(environment[0], "KCONFIG_CONFIG=")) {
 				t.Fatalf("directory %q, executable %q, args %#v, env %#v",
 					directory, executable, args, environment)
 			}
@@ -207,4 +207,41 @@ func fixtureFile(t *testing.T, name string) string {
 		t.Fatal(err)
 	}
 	return path
+}
+
+func TestValidationSessionKeepsGeneratedFilesAndEarlierEditsOutOfTree(t *testing.T) {
+	tree := kernelTreeFixture(t)
+	conf := filepath.Join(tree, "scripts", "kconfig", "conf")
+	if err := os.MkdirAll(filepath.Dir(conf), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(conf, []byte(`#!/bin/sh
+printf '%s\n' generated > generated.header || exit 1
+`), 0755); err != nil {
+		t.Fatal(err)
+	}
+	s, err := NewValidationSession(tree)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	for _, name := range []string{"FIRST", "SECOND"} {
+		c, err := ParseConfig("input", strings.NewReader("CONFIG_"+name+"=y\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := s.Validate(t.Context(), c)
+		if err != nil || got.Config.Len() != 1 {
+			t.Fatal(err, got)
+		}
+		if _, ok := got.Config.Get(Symbol(name)); !ok {
+			t.Fatal("stale result")
+		}
+	}
+	if _, err := os.Stat(filepath.Join(tree, "generated.header")); !os.IsNotExist(err) {
+		t.Fatal("conf generated a file in the source tree")
+	}
+	if _, err := os.Stat(filepath.Join(s.output, "generated.header")); err != nil {
+		t.Fatal(err)
+	}
 }

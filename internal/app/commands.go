@@ -47,13 +47,8 @@ func ValidateRequiredRecommendations(
 		if item.Disposition != domain.Required {
 			continue
 		}
-		entry, found := validation.Config.Get(item.Symbol)
-		resolved := kernel.No()
-		if found {
-			resolved = entry.State
-		}
-		if stateSatisfies(resolved, item.Desired) ||
-			(item.AnyEnabled && (resolved.Kind == kernel.StateYes || resolved.Kind == kernel.StateModule)) {
+		resolved := resolvedState(validation.Config, item.Symbol)
+		if Satisfies(validation.Config, item) {
 			continue
 		}
 		unsatisfied = append(unsatisfied, fmt.Sprintf(
@@ -68,6 +63,19 @@ func ValidateRequiredRecommendations(
 		)
 	}
 	return nil
+}
+
+func resolvedState(c kernel.Config, symbol kernel.Symbol) kernel.State {
+	if entry, ok := c.Get(symbol); ok {
+		return entry.State
+	}
+	return kernel.No()
+}
+
+// Satisfies uses the same built-in, module, and absence rules as generation.
+func Satisfies(c kernel.Config, item recommend.Recommendation) bool {
+	resolved := resolvedState(c, item.Symbol)
+	return stateSatisfies(resolved, item.Desired) || (item.AnyEnabled && (resolved.Kind == kernel.StateYes || resolved.Kind == kernel.StateModule))
 }
 
 func stateSatisfies(current, desired kernel.State) bool {

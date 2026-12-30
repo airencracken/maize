@@ -16,6 +16,7 @@ import (
 )
 
 type Options struct {
+	Live                                    bool
 	Root, Baseline, Config, Reference, Tree string
 	History                                 []string
 }
@@ -28,6 +29,7 @@ type Source struct {
 }
 
 type Row struct {
+	kind     kernel.SymbolType
 	Symbol   string            `json:"symbol"`
 	Change   string            `json:"change"`
 	Values   map[string]string `json:"values"`
@@ -38,12 +40,15 @@ type Row struct {
 }
 
 type Report struct {
-	Schema   string            `json:"schema"`
-	Sources  []Source          `json:"sources"`
-	Boot     []BootEntry       `json:"boot"`
-	Warnings []string          `json:"warnings"`
-	Rows     []Row             `json:"rows"`
-	Pending  map[string]string `json:"pending"`
+	selectors map[kernel.Symbol][]selector
+	depends   map[kernel.Symbol][]string
+	Preview   *Preview          `json:"preview,omitempty"`
+	Schema    string            `json:"schema"`
+	Sources   []Source          `json:"sources"`
+	Boot      []BootEntry       `json:"boot"`
+	Warnings  []string          `json:"warnings"`
+	Rows      []Row             `json:"rows"`
+	Pending   map[string]string `json:"pending"`
 }
 
 func openRegular(root *os.Root, name string) (*os.File, error) {
@@ -244,6 +249,9 @@ func Load(ctx context.Context, o Options) (*Report, error) {
 			}
 		}
 	}
+	if o.Live {
+		r.Schema = "maize.review/v2"
+	}
 	r.compare(catalog)
 	return r, ctx.Err()
 }
@@ -260,6 +268,25 @@ func (r *Report) compare(c kernel.Catalog) {
 				rows[e.Symbol] = row
 			}
 			row.Values[s.ID] = e.State.ConfigValue()
+		}
+	}
+	if r.Schema == "maize.review/v2" {
+		r.selectors = map[kernel.Symbol][]selector{}
+		r.depends = map[kernel.Symbol][]string{}
+		for _, def := range c.Definitions() {
+			r.depends[def.Symbol] = def.DependsOn
+			for _, clause := range def.Selects {
+				fields := strings.Fields(clause)
+				if len(fields) == 0 {
+					continue
+				}
+				if symbol, err := kernel.ParseSymbol(fields[0]); err == nil {
+					r.selectors[symbol] = append(r.selectors[symbol], selector{def.Symbol, clause})
+				}
+			}
+			if rows[def.Symbol] == nil && (def.Type == kernel.TypeBool || def.Type == kernel.TypeTristate) {
+				rows[def.Symbol] = &Row{Symbol: def.Symbol.String(), Values: map[string]string{}}
+			}
 		}
 	}
 	for symbol, row := range rows {
@@ -285,6 +312,7 @@ func (r *Report) compare(c kernel.Catalog) {
 			row.Change = "changed"
 		}
 		if d, ok := c.Get(symbol); ok {
+			row.kind = d.Type
 			row.Prompt, row.Help, row.Depends = d.Prompt, d.Help, d.DependsOn
 			row.Location = fmt.Sprintf("%s:%d", d.Location.Path, d.Location.Line)
 		}
@@ -332,7 +360,7 @@ func (r *Report) Fragment() (string, error) {
 	var b strings.Builder
 	for _, row := range r.Rows {
 		if id := r.Pending[row.Symbol]; id != "" {
-			v := row.Values[id]
+			v := row.Value(id)
 			if v == "n" {
 				fmt.Fprintf(&b, "# %s is not set\n", row.Symbol)
 			} else {
