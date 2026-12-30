@@ -127,6 +127,12 @@ func TestReadProspectivePackagePreservesErrorsAtomically(t *testing.T) {
 
 	candidate.Keywords = []string{"amd64"}
 	candidate.DeclaredUse = []shared.UseDeclaration{{Name: "same"}, {Name: "same"}}
+	evidence, err = maizegentoo.ReadProspectivePackage(t.Context(), paths, nil, candidate)
+	if err != nil || len(evidence.Use.Decisions) != 1 || evidence.Use.Decisions[0].Name != "same" {
+		t.Fatalf("repeated IUSE = %#v, %v", evidence, err)
+	}
+
+	candidate.DeclaredUse[1].Name = "bad flag"
 	evidence, err = maizegentoo.ReadProspectivePackage(context.Background(), paths, nil, candidate)
 	if !errors.Is(err, shared.ErrInvalidData) {
 		t.Fatalf("USE error %v, want ErrInvalidData", err)
@@ -160,6 +166,7 @@ func prospectiveFixture(t *testing.T) shared.SystemPaths {
 	if err != nil {
 		t.Fatal(err)
 	}
+	writeFile(t, leaf, "eapi", "8\n")
 	writeFile(t, leaf, "use.stable.force", "stableonly\n")
 	writeFile(t, paths.ConfigRoot, "package.accept_keywords", "app-misc/example\n")
 	writeFile(t, filepath.Join(paths.Repositories[0].Path, "profiles"), "package.mask",
@@ -219,5 +226,25 @@ func TestReadSnapshotProspectivePackageUsesCapturedCandidateEvidence(t *testing.
 		!evidence.Visibility.Visible || !evidence.Visibility.Stable ||
 		len(evidence.Use.Decisions) != 1 || !evidence.Use.Decisions[0].Enabled {
 		t.Fatalf("prospective snapshot = %#v", evidence)
+	}
+}
+
+func TestReadProspectivePackageLegacyProfileIgnoresStableForce(t *testing.T) {
+	t.Parallel()
+
+	paths := effectiveConfigFixture(t)
+	leaf, err := filepath.EvalSymlinks(paths.ActiveProfile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, leaf, "use.stable.force", "stableonly\n")
+	result, err := maizegentoo.ReadProspectivePackage(t.Context(), paths, nil, maizegentoo.ProspectivePackage{
+		ID:          shared.PackageID{Category: "app-misc", Name: "stable", Version: "1"},
+		Keywords:    []string{"amd64"},
+		DeclaredUse: []shared.UseDeclaration{{Name: "stableonly"}},
+	})
+	if err != nil || !result.Use.Stable || len(result.Use.Decisions) != 1 ||
+		result.Use.Decisions[0].Enabled || result.Use.Decisions[0].Forced {
+		t.Fatalf("legacy profile = %#v, %v", result.Use, err)
 	}
 }

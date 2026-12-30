@@ -90,7 +90,7 @@ func TestReadPackageUsePreservesErrorsAtomically(t *testing.T) {
 	paths := effectiveConfigFixture(t)
 	installed := shared.InstalledPackage{
 		ID:          shared.PackageID{Category: "app-misc", Name: "example", Version: "1"},
-		DeclaredUse: []shared.UseDeclaration{{Name: "duplicate"}, {Name: "duplicate"}},
+		DeclaredUse: []shared.UseDeclaration{{Name: "valid"}, {Name: "invalid flag"}},
 	}
 	evidence, err := maizegentoo.ReadPackageUse(context.Background(), paths, nil, installed, false)
 	if !errors.Is(err, shared.ErrInvalidData) {
@@ -128,5 +128,27 @@ func TestReadPackageUseHonorsCancellation(t *testing.T) {
 	}
 	if !reflect.DeepEqual(evidence, maizegentoo.PackageUseEvidence{}) {
 		t.Fatalf("cancellation returned partial evidence: %#v", evidence)
+	}
+}
+
+func TestReadPackageUseMergesRepeatedDeclarations(t *testing.T) {
+	t.Parallel()
+
+	installed := shared.InstalledPackage{
+		ID: shared.PackageID{Category: "app-misc", Name: "example", Version: "1"},
+		DeclaredUse: []shared.UseDeclaration{
+			{Name: "modules", Default: shared.UseDefaultDisabled},
+			{Name: "modules", Default: shared.UseDefaultEnabled},
+			{Name: "modules"},
+		},
+	}
+	got, err := maizegentoo.ReadPackageUse(t.Context(), effectiveConfigFixture(t), nil, installed, false)
+	if err != nil || len(got.Decisions) != 1 {
+		t.Fatal(got, err)
+	}
+	flag := got.Decisions[0]
+	if flag.Name != "modules" || !flag.Enabled || flag.Default != maizegentoo.UseDefaultEnabled ||
+		len(flag.Evidence) != 2 || flag.Evidence[0].Enabled || !flag.Evidence[1].Enabled {
+		t.Fatalf("merged flag = %#v", flag)
 	}
 }
