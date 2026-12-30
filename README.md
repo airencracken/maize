@@ -23,6 +23,9 @@ including nichoski/kergen.
 ## Commands
 
 ```text
+maize review --tui
+maize review --config ./maize.config --symbol EXT4_FS --json
+maize rescue --dracut 6.11.0-gentoo
 maize inspect
 maize inspect --config /usr/src/linux/.config
 maize inspect --format json
@@ -63,9 +66,7 @@ Generation preserves satisfying built-in drivers and rejects an output that
 aliases the input, including symlinks and hard links. Missing installed-package
 kernel policy blocks generation. Review the printed changes against your
 working configuration; `--verbose` shows the full diff and Kconfig adjustments.
-Target validation does not establish compilation or bootability. Boot storage,
-initramfs and firmware coverage, operator profiles, and build automation remain
-planned work.
+Target validation does not establish compilation or bootability. Boot storage and firmware coverage, operator profiles, and full kernel build automation remain planned work.
 
 With no artifact overrides, `migrate` loads the running kernel configuration,
 discovers versioned source trees below `/usr/src`, selects the newest release
@@ -91,6 +92,78 @@ provide explicit virtual filesystem locations:
 ```text
 maize inspect --root /mnt/gentoo --sysfs /mnt/gentoo/sys --procfs /mnt/gentoo/proc
 ```
+
+## Review kernel changes
+
+```sh
+make tui
+bin/maize-tui review --tui
+bin/maize-tui review --tui --config ./maize.config --kernel-tree /usr/src/linux --output ./choices.fragment
+```
+
+Without arguments, `review` compares the running configuration to the nearest
+earlier release in `/boot`. With `--config`, the running configuration becomes
+the baseline and your file becomes the target. Supply `--baseline` to choose
+a known-good original. Use `--root /mnt/gentoo` for discovery on a mounted
+installation. Mounted roots use saved boot configs in descending release order
+and ignore the rescue host’s proc filesystem. Explicit paths refer to files on the machine running Maize.
+
+The table compares the baseline, target, newest other local
+`/boot/config-*-dist-bin` if present, and up to three more saved releases.
+Use `--reference FILE` for a trusted distribution config and repeat
+`--history FILE` to replace the automatic history. The name of a file cannot
+prove its origin. A missing value differs from an explicit `n`.
+
+| Key | Action |
+| --- | --- |
+| `/`, Enter, Esc | Find a symbol or Kconfig prompt, finish typing, or clear the filter |
+| `j/k`, `J/K`, `g/G` | Move by row or page, or jump to the ends |
+| `a`, `b` | Show all symbols or inspect sources and boot entries |
+| `h/l`, Space, `u` | Choose a source, stage its recorded value, or undo |
+| `p`, `w` | Review pending choices or write a new fragment to the supplied output path |
+| Ctrl+d/u, `q` | Scroll the explanation or quit |
+
+For example, if EXT4 support changed from built-in to a module, check
+whether your early userspace can load it before mounting root. To select
+the previous setting from a script, review the result first.
+
+```sh
+maize review --config maize.config --symbol EXT4_FS --json
+maize review --config maize.config --take EXT4_FS=base --output ./restore.fragment
+```
+
+Fragments contain only staged settings. Merge them into a separate working
+config and resolve dependencies with the target kernel's Kconfig tools.
+Maize displays literal GRUB, Syslinux, Extlinux, and Boot Loader Specification
+entries. It matches versioned kernel filenames to saved releases. It cannot
+infer the active boot choice or evaluate scripts.
+
+## Build a rescue image
+
+```sh
+maize rescue --base ./working.cpio --json
+maize rescue --base ./working.cpio --output ./rescue.cpio
+maize rescue --dracut "$(uname -r)"
+maize rescue --genkernel /usr/src/linux
+```
+
+Omit `--output` to preview. For either builder, add `--output ./rescue.cpio`
+to run the local tool with a private staging directory. Builder configuration
+and hooks must be trusted. Prefer an existing image when preserving the
+working early userspace. Inputs may be raw newc archives or a gzip stream
+containing them, up to 1 GiB expanded. Other formats are rejected.
+
+The new, uncompressed image includes a static `/arise`. Select a trusted build
+with `--arise FILE` (default `/usr/bin/arise`). Maize inspects ELF and Go build
+metadata and reports the payload SHA-256. Verify its provenance separately.
+No network service or credentials are added by Maize. The base may contain
+secrets. Keep the output private.
+
+Use the printed settings for a separate kernel build if you want an embedded
+image. Review the result after Kconfig resolves dependencies. Test on a
+disposable guest with the matching modules, firmware, and storage stack.
+Keep a known-good boot entry. Maize does not install a kernel, alter a boot
+entry, or guarantee a bootable result.
 
 ## Development
 

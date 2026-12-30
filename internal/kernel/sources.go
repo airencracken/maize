@@ -210,3 +210,6 @@ func kernelSuffixRank(value string) int {
 		return 1
 	}
 }
+
+// CompareReleases orders release names using the same rules as source discovery.
+func CompareReleases(left, right string) int { return compareKernelRelease(left, right) }

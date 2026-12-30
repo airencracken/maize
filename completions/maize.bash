@@ -15,7 +15,7 @@ _maize()
 	fi
 
 	if (( COMP_CWORD == 1 )); then
-		COMPREPLY=( $(compgen -W "inspect generate migrate check impact observe version help --version" -- "$cur") )
+		COMPREPLY=( $(compgen -W "inspect review rescue generate migrate check impact observe version help --version" -- "$cur") )
 		return
 	fi
 
@@ -32,11 +32,11 @@ _maize()
 			COMPREPLY=( $(compgen -W "locked stabilized" -- "$cur") )
 			return
 			;;
-		--kernel-tree|--root|--sysfs|--procfs)
+		--genkernel|--kernel-tree|--root|--sysfs|--procfs)
 			COMPREPLY=( $(compgen -d -- "$cur") )
 			return
 			;;
-		--config|--old-kconfig|--new-kconfig|--old-config|--new-config|--output)
+		--baseline|--history|--reference|--base|--arise|--config|--old-kconfig|--new-kconfig|--old-config|--new-config|--output)
 			COMPREPLY=( $(compgen -f -- "$cur") )
 			return
 			;;
@@ -59,6 +59,12 @@ _maize()
 
 	local common="--color --config --format --help --procfs --repository --root --snapshot-consistency --sysfs --verbose"
 	case "$command" in
+		review)
+			COMPREPLY=( $(compgen -W "--root --config --baseline --reference --history --kernel-tree --symbol --all --verbose --take --output --tui --json --format --help" -- "$cur") )
+			;;
+		rescue)
+			COMPREPLY=( $(compgen -W "--base --genkernel --dracut --arise --output --tui --json --format --help" -- "$cur") )
+			;;
 		inspect|check)
 			COMPREPLY=( $(compgen -W "$common" -- "$cur") )
 			;;

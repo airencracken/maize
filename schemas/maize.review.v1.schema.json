@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/airencracken/maize/schemas/maize.review.v1.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "sources", "boot", "warnings", "rows", "pending"],
+  "properties": {
+    "schema": {"const": "maize.review/v1"},
+    "sources": {
+      "type": "array", "minItems": 2,
+      "items": {
+        "type": "object", "required": ["id", "path"], "additionalProperties": false,
+        "properties": {
+          "id": {"$ref": "#/$defs/source"},
+          "path": {"type": "string"},
+          "release": {"type": "string"}
+        }
+      }
+    },
+    "boot": {
+      "type": "array",
+      "items": {
+        "type": "object", "required": ["file", "title", "kernel", "initrds"], "additionalProperties": false,
+        "properties": {
+          "file": {"type": "string"}, "title": {"type": "string"}, "kernel": {"type": "string"},
+          "initrds": {"$ref": "#/$defs/strings"},
+          "matching_releases": {"type": "array", "items": {"$ref": "#/$defs/source"}}
+        }
+      }
+    },
+    "warnings": {"$ref": "#/$defs/strings"},
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "object", "required": ["symbol", "change", "values"], "additionalProperties": false,
+        "properties": {
+          "symbol": {"$ref": "#/$defs/symbol"},
+          "change": {"enum": ["disabled", "modular", "missing", "changed", "new", "history", "same"]},
+          "values": {"type": "object", "propertyNames": {"$ref": "#/$defs/source"}, "additionalProperties": {"type": "string"}},
+          "prompt": {"type": "string"}, "help": {"type": "string"},
+          "location": {"type": "string"}, "depends": {"$ref": "#/$defs/strings"}
+        }
+      }
+    },
+    "pending": {"type": "object", "propertyNames": {"$ref": "#/$defs/symbol"}, "additionalProperties": {"$ref": "#/$defs/source"}}
+  },
+  "$defs": {
+    "strings": {"type": "array", "items": {"type": "string"}},
+    "source": {"type": "string", "pattern": "^(base|target|ref|h[1-9][0-9]*)$"},
+    "symbol": {"type": "string", "pattern": "^CONFIG_[A-Za-z0-9_]+$"}
+  }
+}

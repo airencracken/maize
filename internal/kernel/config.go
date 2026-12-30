@@ -70,6 +70,8 @@ func (c Config) Get(symbol Symbol) (Entry, bool) {
 	return entry, found
 }
 
+func (c Config) Len() int { return len(c.entries) }
+
 func (c Config) Entries() []Entry {
 	result := make([]Entry, 0, len(c.entries))
 	for _, entry := range c.entries {

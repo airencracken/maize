@@ -30,6 +30,8 @@ var version = "0.1.0"
 const usage = `maize proposes and explains Gentoo kernel configuration changes
 
 Usage:
+  maize review [--config PATH] [--reference PATH] [--tui|--json]
+  maize rescue (--base IMAGE|--dracut RELEASE|--genkernel TREE) [--output FILE.cpio] [--tui|--json]
   maize inspect [--root /] [--config PATH] [--format text|json]
   maize generate --kernel-tree PATH --output PATH [--experimental-best-guess|--experimental-minimize] [inspection options]
   maize migrate [--root /] [--format text|json]
@@ -54,6 +56,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		fmt.Fprintf(stdout, "maize %s\n", version)
 		return 0
+	case "rescue":
+		return runRescue(args[1:], stdout, stderr)
+	case "review":
+		return runReview(args[1:], stdout, stderr)
 	case "inspect":
 		return runInspect(args[1:], stdout, stderr)
 	case "generate":

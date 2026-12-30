@@ -18,6 +18,55 @@ or use
 to disable it. JSON output never contains terminal escape sequences.
 .SH COMMANDS
 .TP
+.B review
+Compare the current config with the previous saved boot release.
+Use
+.B --config FILE
+to compare a proposal with the current config, or
+.B --baseline FILE
+to choose the original.
+Add a distribution config with
+.B --reference FILE
+and saved configs with repeatable
+.BR "--history FILE" .
+Use
+.B --kernel-tree DIR
+for explanations.
+Run
+.B maize review --symbol EXT4_FS --json
+for one symbol.
+Use
+.B maize review --config maize.config --take EXT4_FS=base --output restore.fragment
+to create a new, unvalidated fragment.
+The optional
+.B --tui
+build supports / to search, h and l to select a source, Space to stage,
+p for pending changes, w to write, b for boot entries, and q to quit.
+.TP
+.B rescue
+Preview a private rescue image with a trusted static Arise executable.
+Choose one of
+.BR "--base IMAGE" ,
+.BR "--dracut RELEASE" ,
+or
+.BR "--genkernel TREE" .
+For example,
+.B maize rescue --base working.cpio --output rescue.cpio
+creates a new image with /arise.
+Omitting
+.B --output
+previews without invoking a builder.
+Use
+.B --arise FILE
+to choose the binary.
+Use
+.B --json
+for structured output or
+.B --tui
+for interactive confirmation.
+Local builder hooks may run during creation.
+Use a matching kernel and test boot separately.
+.TP
 .B inspect
 Inspect the selected kernel configuration, current hardware, installed package
 state, and package kernel policy. Use

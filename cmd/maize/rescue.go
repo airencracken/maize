@@ -1,0 +1,98 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"strings"
+
+	"github.com/airencracken/maize/internal/rescue"
+)
+
+func runRescue(args []string, out, stderr io.Writer) int {
+	f := flag.NewFlagSet("maize rescue", flag.ContinueOnError)
+	f.SetOutput(stderr)
+	base := f.String("base", "", "existing raw newc or gzip initramfs")
+	dracut := f.String("dracut", "", "ask dracut to build a staged base for RELEASE")
+	genkernel := f.String("genkernel", "", "ask genkernel to build a staged base for absolute TREE")
+	arise := f.String("arise", "/usr/bin/arise", "trusted static Arise executable")
+	output := f.String("output", "", "create a new private .cpio file (default preview only)")
+	format := f.String("format", "text", "text or json")
+	js := f.Bool("json", false, "emit maize.rescue/v1")
+	ui := f.Bool("tui", false, "review and confirm interactively")
+	if err := f.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	if *js {
+		*format = "json"
+	}
+	if f.NArg() != 0 || (*format != "text" && *format != "json") || (*ui && *format != "text") {
+		fmt.Fprintln(stderr, "Try maize rescue --help. Choose text, JSON, or --tui.")
+		return 2
+	}
+	p, err := rescue.Prepare(*base, *dracut, *genkernel, *arise, *output)
+	if err != nil {
+		fmt.Fprintln(stderr, safe(err.Error()))
+		return 1
+	}
+	if *ui {
+		ok, err := rescueUI(rescueText(p), *output != "", out)
+		if err != nil {
+			fmt.Fprintln(stderr, safe(err.Error()))
+			return 1
+		}
+		if !ok {
+			return 0
+		}
+	}
+	if p.Output != "" {
+		if err = p.Build(context.Background(), stderr); err != nil {
+			fmt.Fprintln(stderr, safe(err.Error()))
+			return 1
+		}
+	}
+	if *format == "json" {
+		err = json.NewEncoder(out).Encode(p)
+	} else {
+		_, err = fmt.Fprint(out, rescueText(p))
+	}
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	return 0
+}
+
+func rescueText(p *rescue.Plan) string {
+	var b strings.Builder
+	if p.Created {
+		fmt.Fprintf(&b, "Created %s  (%d bytes)\n", safe(p.Output), p.Bytes)
+	} else {
+		fmt.Fprintln(&b, "Rescue initramfs preview")
+		if p.Output != "" {
+			fmt.Fprintln(&b, "New file  "+safe(p.Output))
+		} else {
+			fmt.Fprintln(&b, "Use --output FILE.cpio to build.")
+		}
+	}
+	if p.Base != "" {
+		fmt.Fprintln(&b, "Base      "+safe(p.Base))
+	} else {
+		fmt.Fprintln(&b, "Builder   "+safe(strings.Join(p.Command, " ")))
+		fmt.Fprintln(&b, "STAGE is a private temporary directory. Local builder hooks can run.")
+	}
+	fmt.Fprintln(&b, "Payload   "+safe(p.Binary)+" as /arise")
+	fmt.Fprintln(&b, "SHA256    "+p.Digest)
+	fmt.Fprintln(&b, "Use /arise --help from the rescue shell. Check modules, firmware, and storage support before booting.")
+	if p.Embed != "" {
+		fmt.Fprintln(&b, "\nOptional settings for a future kernel build (unvalidated)")
+		fmt.Fprint(&b, p.Embed)
+	}
+	return b.String()
+}

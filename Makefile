@@ -14,7 +14,7 @@ export GOCACHE GOMODCACHE
 
 .DEFAULT_GOAL := all
 
-.PHONY: all build check completion-check docs docs-check fmt fmt-check help info install install-docs mod-check test test-race vet
+.PHONY: all build tui test-tui check completion-check docs docs-check fmt fmt-check help info install install-docs mod-check test test-race vet
 
 all: check build
 
@@ -22,7 +22,15 @@ build:
 	mkdir -p "$(BIN_DIR)"
 	$(GO) build -buildvcs=false -o "$(BIN_DIR)/maize" -ldflags="-X main.version=$(VERSION)" ./cmd/maize
 
-check: fmt-check mod-check completion-check docs-check vet test test-race
+tui:
+	mkdir -p "$(BIN_DIR)"
+	CGO_ENABLED=0 $(GO) build -tags tui -buildvcs=false -o "$(BIN_DIR)/maize-tui" -ldflags="-X main.version=$(VERSION)" ./cmd/maize
+
+test-tui:
+	$(GO) vet -tags tui ./cmd/maize
+	$(GO) test -race -tags tui ./cmd/maize
+
+check: fmt-check mod-check completion-check docs-check vet test test-race test-tui
 
 completion-check:
 	bash -n completions/maize.bash
@@ -73,6 +81,7 @@ help:
 	@echo "Maize development targets:"
 	@echo "  all         Run every check and build bin/maize (default)"
 	@echo "  build       Build bin/maize"
+	@echo "  tui         Build bin/maize-tui with interactive review and rescue"
 	@echo "  check       Run formatting, module, vet, test, and race checks"
 	@echo "  docs        Build the Info manual"
 	@echo "  docs-check  Validate the man and Texinfo sources"

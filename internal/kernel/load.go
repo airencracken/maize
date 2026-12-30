@@ -119,6 +119,11 @@ func loadConfigFile(ctx context.Context, path string) (Config, bool, error) {
 		return Config{}, false, fmt.Errorf("open kernel configuration %q: %w", path, err)
 	}
 	defer file.Close()
+	return ReadConfig(ctx, path, file)
+}
+
+// ReadConfig reads a bounded plain or gzip configuration from an open source.
+func ReadConfig(ctx context.Context, path string, file io.Reader) (Config, bool, error) {
 	data, err := io.ReadAll(io.LimitReader(file, maxConfigSize+1))
 	if err != nil {
 		return Config{}, false, fmt.Errorf("read kernel configuration %q: %w", path, err)

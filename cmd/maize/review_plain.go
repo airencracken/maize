@@ -1,0 +1,18 @@
+//go:build !tui
+
+package main
+
+import (
+	"errors"
+	"io"
+
+	"github.com/airencracken/maize/internal/review"
+)
+
+func reviewUI(*review.Report, string, bool, string, io.Writer) error {
+	return errors.New("interactive review requires make tui. Use maize review --symbol NAME or --json in this build")
+}
+
+func rescueUI(string, bool, io.Writer) (bool, error) {
+	return false, errors.New("interactive rescue requires make tui. Omit --tui to use the command line")
+}

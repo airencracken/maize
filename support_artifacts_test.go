@@ -22,7 +22,7 @@ func TestOperatorSupportArtifactsCoverEveryCommand(t *testing.T) {
 		}
 		contents[path] = string(data)
 	}
-	for _, command := range []string{"inspect", "generate", "migrate", "check", "impact", "observe"} {
+	for _, command := range []string{"review", "rescue", "inspect", "generate", "migrate", "check", "impact", "observe"} {
 		for path, content := range contents {
 			if !strings.Contains(content, command) {
 				t.Errorf("%s does not document command %q", path, command)

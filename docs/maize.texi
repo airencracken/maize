@@ -33,6 +33,44 @@ and Gentoo package policy while retaining explanations and provenance.
 @node Commands
 @chapter Commands
 
+@section review
+
+Run @command{maize review --tui} with the optional terminal build to
+compare a saved kernel with the current configuration.  Use @option{--config}
+to review a proposal against the running configuration.  Choose a different
+original with @option{--baseline}, a binary kernel config with
+@option{--reference}, and saved copies with repeated @option{--history}.
+Supply @option{--kernel-tree} for explanatory Kconfig help.
+
+Press @kbd{/} to search, @kbd{h} or @kbd{l} to select a source,
+@key{SPC} to stage, @kbd{u} to undo, @kbd{p} for pending choices, and
+@kbd{w} to write a new fragment.  Press @kbd{b} for literal boot entries.
+Missing values do not imply disabled features.  Resolve fragments with
+the target tree before building.
+
+@example
+maize review --config maize.config --symbol EXT4_FS --json
+maize review --config maize.config --take EXT4_FS=base --output restore.fragment
+@end example
+
+@section rescue
+
+Preview with @command{maize rescue --dracut RELEASE} or
+@command{maize rescue --genkernel /usr/src/linux}.  Add @option{--output}
+to invoke the trusted local builder in a staging directory.  For an existing
+raw newc or gzip image, use the following commands.
+
+@example
+maize rescue --base working.cpio --json
+maize rescue --base working.cpio --output rescue.cpio
+@end example
+
+Use @option{--arise} to select a trusted static binary.  The resulting image
+contains @file{/arise}.  The optional @option{--tui} asks before creation.
+Keep the image private and test it with the matching kernel before changing
+any boot entry.  The suggested settings for embedding the archive require
+a separate kernel build.
+
 @section inspect
 
 @command{maize inspect} reports the selected kernel configuration, hardware

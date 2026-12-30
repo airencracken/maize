@@ -15,7 +15,7 @@ func TestMakefileExposesDocumentedDevelopmentContract(t *testing.T) {
 	}
 	makefile := string(data)
 	for _, target := range []string{
-		"all:", "build:", "check:", "fmt:", "fmt-check:", "help:",
+		"all:", "tui:", "test-tui:", "build:", "check:", "fmt:", "fmt-check:", "help:",
 		"install:", "mod-check:", "test:", "test-race:", "vet:",
 	} {
 		if !strings.Contains(makefile, "\n"+target) {
