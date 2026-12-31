@@ -31,6 +31,8 @@ type Coverage struct {
 }
 
 type snapshot struct {
+	inventory    hardware.Inventory
+	objects      map[string]binding
 	running      kernel.Config
 	release      string
 	packages     PackageEvidence
@@ -94,6 +96,9 @@ func (r *Report) collect(ctx context.Context, o Options, catalog kernel.Catalog)
 	if observed == nil {
 		observed = observations(inv, nil)
 	}
+	if o.Unobserved {
+		s.inventory = inv
+	}
 	if err := s.match(ctx, o.Tree, observed, catalog, r.Coverage); err != nil {
 		r.warn(fmt.Errorf("driver evidence unavailable: %w", err))
 	}
@@ -102,9 +107,16 @@ func (r *Report) collect(ctx context.Context, o Options, catalog kernel.Catalog)
 
 func (s *snapshot) match(ctx context.Context, tree string, observed map[string][]Evidence, catalog kernel.Catalog, coverage *Coverage) error {
 	coverage.Observed = len(observed)
-	hits, err := bindings(ctx, tree, observed)
+	wanted := observed
+	if s.inventory.Schema != 0 {
+		wanted = nil
+	}
+	hits, err := bindings(ctx, tree, wanted)
 	if err != nil {
 		return err
+	}
+	if s.inventory.Schema != 0 {
+		s.objects = hits
 	}
 	for name, records := range observed {
 		hit := hits[name]

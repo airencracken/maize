@@ -33,7 +33,36 @@ and Gentoo package policy while retaining explanations and provenance.
 @node Commands
 @chapter Commands
 
+@section watch
+
+Run @command{maize watch}, then connect the device.  The monitor checks
+PCI functions and USB interfaces once per second.  A short connection
+can go undetected.  Press Ctrl+C to stop.  Use @option{--tui} for recent
+events and @kbd{u} to filter by missing driver bindings.
+
+@example
+maize watch --once --unbound
+maize watch --reference-modules /lib/modules/OTHER_RELEASE
+maize watch --json > devices.jsonl
+@end example
+
+A reference kernel may list a driver that your kernel omits.  Check the
+suggested option in your own sources with @option{--kernel-tree DIR}.
+Some unbound interfaces need no driver.  No modules are loaded.
+
 @section review
+
+To look for PCI and USB driver modules with no observed use, run the
+following on the live root.  Omit @option{--watch-log} for a snapshot,
+or use an unfiltered JSON stream to protect occasional devices.
+
+@example
+maize review --unobserved --kernel-tree /usr/src/linux --watch-log devices.jsonl
+@end example
+
+Press @kbd{i} in the optional terminal view to return to this filter.
+Review package warnings, boot needs, and unplugged devices before editing.
+No settings are disabled automatically.
 
 Run @command{maize review --tui} with the optional terminal build to
 compare a saved kernel with the current configuration.  Use @option{--config}

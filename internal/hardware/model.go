@@ -43,6 +43,7 @@ type Identifier struct {
 }
 
 type Device struct {
+	Modalias   string
 	Bus        Bus
 	ID         Identifier
 	Name       string

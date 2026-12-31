@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"io"
 
@@ -19,4 +20,8 @@ func checkImageUI(io.Writer) error {
 
 func imageUI(_, _ string, _ bool, w io.Writer) (bool, error) {
 	return false, checkImageUI(w)
+}
+
+func watchUI(context.Context, *review.Monitor, bool, io.Writer) error {
+	return errors.New("interactive watch requires a TUI build. Use maize watch or maize watch --json")
 }

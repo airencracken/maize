@@ -15,7 +15,7 @@ _maize()
 	fi
 
 	if (( COMP_CWORD == 1 )); then
-		COMPREPLY=( $(compgen -W "inspect review boot rescue generate migrate check impact observe version help --version" -- "$cur") )
+		COMPREPLY=( $(compgen -W "inspect review watch boot rescue generate migrate check impact observe version help --version" -- "$cur") )
 		return
 	fi
 
@@ -40,7 +40,7 @@ _maize()
 			COMPREPLY=( $(compgen -W "locked stabilized" -- "$cur") )
 			return
 			;;
-		--genkernel|--kernel-tree|--root|--sysfs|--procfs)
+		--modules|--reference-modules|--genkernel|--kernel-tree|--root|--sysfs|--procfs)
 			COMPREPLY=( $(compgen -d -- "$cur") )
 			return
 			;;
@@ -48,7 +48,7 @@ _maize()
 			COMPREPLY=( $(compgen -W "classic thin both" -- "$cur") )
 			return
 			;;
-		--initramfs|--boot-disk|--boot-iso|--root-disk|--firmware|--root-xfs|--boot-xfs|--busybox|--btrfs|--lvm|--cryptsetup|--baseline|--history|--reference|--kernel-config|--native|--base|--arise|--config|--old-kconfig|--new-kconfig|--old-config|--new-config|--output)
+		--watch-log|--initramfs|--boot-disk|--boot-iso|--root-disk|--firmware|--root-xfs|--boot-xfs|--busybox|--btrfs|--lvm|--cryptsetup|--baseline|--history|--reference|--kernel-config|--native|--base|--arise|--config|--old-kconfig|--new-kconfig|--old-config|--new-config|--output)
 			COMPREPLY=( $(compgen -f -- "$cur") )
 			return
 			;;
@@ -71,8 +71,11 @@ _maize()
 
 	local common="--color --config --format --help --procfs --repository --root --snapshot-consistency --sysfs --verbose"
 	case "$command" in
+		watch)
+			COMPREPLY=( $(compgen -W "--once --unbound --modules --reference-modules --sysfs --kernel-tree --tui --json --help" -- "$cur") )
+			;;
 		review)
-			COMPREPLY=( $(compgen -W "--root --config --baseline --reference --history --module-release --storage --initramfs --evidence --live --set --kernel-tree --symbol --all --verbose --take --output --tui --json --format --help" -- "$cur") )
+			COMPREPLY=( $(compgen -W "--root --config --baseline --reference --history --module-release --storage --initramfs --unobserved --watch-log --evidence --live --set --kernel-tree --symbol --all --verbose --take --output --tui --json --format --help" -- "$cur") )
 			;;
 		boot)
 			COMPREPLY=( $(compgen -W "--verify --boot-disk --boot-iso --root-disk --firmware --timeout --tcg --expect --check --root-xfs --boot-xfs --kernel-config --busybox --device --fs --subvol --cryptsetup --lv --lvm --loader --linux --initrd --microcode --require-built-in --output --json --tui --help" -- "$cur") )

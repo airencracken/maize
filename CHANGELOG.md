@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Watch PCI and USB devices with `maize watch`. Find possible drivers using
+  another kernel's module aliases and check the running Kconfig value.
+- Review unobserved driver modules with `review --unobserved`. Supply a saved
+  watch stream to protect devices that are currently unplugged.
+
 - Trace the mounted root through its storage layers with `review --storage`.
   Inspect an initramfs for drivers and tools, and see live edits that
   could prevent mounting root.

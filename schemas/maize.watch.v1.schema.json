@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/airencracken/maize/schemas/maize.watch.v1.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "time", "modules", "events"],
+  "properties": {
+    "schema": {"const": "maize.watch/v1"},
+    "time": {"type": "string", "format": "date-time"},
+    "modules": {"type": "string", "minLength": 1},
+    "unbound_only": {"type": "boolean"},
+    "reference": {"type": "string"},
+    "tree": {"type": "string"},
+    "warnings": {"type": "array", "items": {"type": "string"}},
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["action", "bus", "address"],
+        "properties": {
+          "action": {"enum": ["present", "connected", "bound", "unbound", "replaced", "removed"]},
+          "bus": {"enum": ["pci", "usb"]},
+          "address": {"type": "string", "minLength": 1},
+          "id": {"type": "string"},
+          "label": {"type": "string"},
+          "alias": {"type": "string"},
+          "driver": {"type": "string"},
+          "candidates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["module", "source", "state"],
+              "properties": {
+                "module": {"type": "string"},
+                "source": {"enum": ["bound", "current", "reference", "usb_class"]},
+                "state": {"enum": ["present", "missing", "unknown", "builtin", "active"]},
+                "running": {"enum": ["y", "m", "n"]},
+                "symbol": {"type": "string"},
+                "location": {"type": "string"}
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

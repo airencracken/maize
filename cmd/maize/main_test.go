@@ -26,7 +26,7 @@ func TestHelpListsEveryCommand(t *testing.T) {
 	if stderr.Len() != 0 {
 		t.Fatalf("unexpected stderr: %q", stderr.String())
 	}
-	for _, command := range []string{"inspect", "generate", "migrate", "check", "impact", "observe"} {
+	for _, command := range []string{"inspect", "generate", "migrate", "check", "impact", "observe", "watch"} {
 		if !strings.Contains(stdout.String(), "maize "+command) {
 			t.Errorf("help does not list %q", command)
 		}
@@ -42,6 +42,7 @@ func TestEveryDeclaredCommandExists(t *testing.T) {
 		"migrate":  {"Usage:", "newest installed kernel source", "--old-kconfig", "--new-kconfig", "--old-config", "--new-config", "Exit status:"},
 		"check":    {"Usage:", "hardware and package requirements", "--config", "known kernel changes required", "unresolved package policy"},
 		"impact":   {"Usage:", "Required:", "--config PATH", "read-only", "Exit status:"},
+		"watch":    {"Usage:", "--once", "--reference-modules", "--kernel-tree", "--tui", "--json"},
 		"observe":  {"Usage:", "--output", "sysfs hardware", "loaded modules", "atomically", "Exit status:"},
 	}
 	for command, expected := range tests {
@@ -65,7 +66,7 @@ func TestEveryDeclaredCommandExists(t *testing.T) {
 
 func TestShortHelpMatchesLongHelpForEverySubcommand(t *testing.T) {
 	t.Parallel()
-	for _, command := range []string{"inspect", "generate", "migrate", "check", "impact", "observe"} {
+	for _, command := range []string{"inspect", "generate", "migrate", "check", "impact", "observe", "watch"} {
 		var long, short bytes.Buffer
 		if code := run([]string{command, "--help"}, io.Discard, &long); code != 0 {
 			t.Fatalf("%s --help exit %d", command, code)

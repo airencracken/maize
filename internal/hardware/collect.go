@@ -218,7 +218,7 @@ func readDevice(
 	}
 	name := firstNonempty(attributes["product"], attributes["name"], attributes["model"], attributes["modalias"])
 	device := Device{
-		Bus: bus,
+		Bus: bus, Modalias: attributes["modalias"],
 		ID: Identifier{
 			Vendor: trimHexPrefix(attributes["vendor"]), Product: trimHexPrefix(attributes["device"]),
 			Class: trimHexPrefix(attributes["class"]), Address: address,
@@ -313,4 +313,36 @@ func firstNonempty(values ...string) string {
 		}
 	}
 	return ""
+}
+
+// PeripheralDevices reads just the hotplug buses. A missing bus is an
+// incomplete snapshot, not a mass unplug event.
+func PeripheralDevices(ctx context.Context, sys string, buses []Bus) ([]Device, error) {
+	root, err := validateSysRoot(sys)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now().UTC()
+	var devices []Device
+	for _, bus := range buses {
+		if bus != BusPCI && bus != BusUSB {
+			return nil, errors.New("unsupported peripheral bus")
+		}
+		dir := filepath.Join(root, "bus", string(bus), "devices")
+		if _, err := os.Stat(dir); err != nil {
+			return nil, err
+		}
+		current, err := collectDirectory(ctx, root, dir, bus, now)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := os.Stat(dir); err != nil {
+			return nil, err
+		}
+		devices = append(devices, current...)
+		if len(devices) > maxDevices {
+			return nil, fmt.Errorf("hardware inventory exceeds %d devices", maxDevices)
+		}
+	}
+	return devices, nil
 }

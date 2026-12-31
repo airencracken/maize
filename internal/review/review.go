@@ -16,6 +16,8 @@ import (
 )
 
 type Options struct {
+	WatchLog                                string
+	Unobserved                              bool
 	Storage                                 bool
 	Initramfs                               string
 	ModuleRelease                           string
@@ -32,17 +34,18 @@ type Source struct {
 }
 
 type Row struct {
-	Selectors []string   `json:"target_select_rules,omitempty"`
-	Running   string     `json:"running,omitempty"`
-	Evidence  []Evidence `json:"evidence,omitempty"`
-	kind      kernel.SymbolType
-	Symbol    string            `json:"symbol"`
-	Change    string            `json:"change"`
-	Values    map[string]string `json:"values"`
-	Prompt    string            `json:"prompt,omitempty"`
-	Help      string            `json:"help,omitempty"`
-	Depends   []string          `json:"depends,omitempty"`
-	Location  string            `json:"location,omitempty"`
+	Unobserved *Unobserved `json:"unobserved,omitempty"`
+	Selectors  []string    `json:"target_select_rules,omitempty"`
+	Running    string      `json:"running,omitempty"`
+	Evidence   []Evidence  `json:"evidence,omitempty"`
+	kind       kernel.SymbolType
+	Symbol     string            `json:"symbol"`
+	Change     string            `json:"change"`
+	Values     map[string]string `json:"values"`
+	Prompt     string            `json:"prompt,omitempty"`
+	Help       string            `json:"help,omitempty"`
+	Depends    []string          `json:"depends,omitempty"`
+	Location   string            `json:"location,omitempty"`
 }
 
 type Report struct {
@@ -285,6 +288,11 @@ func Load(ctx context.Context, o Options) (*Report, error) {
 		return nil, err
 	}
 	r.compare(catalog)
+	if o.Unobserved {
+		if err := r.unobserved(ctx, o.WatchLog); err != nil {
+			return nil, err
+		}
+	}
 	return r, ctx.Err()
 }
 
@@ -390,6 +398,9 @@ func (row Row) SupportsRoot() bool {
 func (row Row) Matches(query string) bool {
 	q := strings.ToLower(query)
 	if q == "" || strings.Contains(strings.ToLower(row.Symbol+" "+row.Prompt), q) {
+		return true
+	}
+	if u := row.Unobserved; u != nil && strings.Contains(strings.ToLower(u.Module+" "+u.File), q) {
 		return true
 	}
 	for _, e := range row.Evidence {

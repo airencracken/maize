@@ -18,6 +18,43 @@ or use
 to disable it. JSON output never contains terminal escape sequences.
 .SH COMMANDS
 .TP
+.B watch
+Watch PCI functions and USB interfaces once per second.
+Run
+.B maize watch --once --unbound
+to inspect devices without bound drivers.
+Some functions need no driver.
+Use
+.B --reference-modules DIR
+to find aliases from a broader kernel and
+.B --kernel-tree DIR
+to look up literal driver rules.
+The default uses the running release's source link when present.
+Use
+.B --modules DIR
+and
+.B --sysfs DIR
+for alternate inputs.
+Use
+.B --tui
+for recent events or
+.B --json
+for an initial inventory and one report per change batch.
+Very short connections can go undetected.
+No modules are loaded.
+.TP
+.B review --unobserved --kernel-tree DIR
+Review installed PCI and USB driver modules without observed use.
+Run
+.B maize watch --json > devices.jsonl
+while connecting occasional devices, then pass
+.B --watch-log devices.jsonl
+to exclude their drivers.
+Use the live root.
+Check boot paths, package policy warnings, and unplugged hardware before
+staging changes.
+No settings are disabled automatically.
+.TP
 .B review
 Compare the current config with the previous saved boot release.
 Use

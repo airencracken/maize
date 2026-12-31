@@ -40,6 +40,8 @@ func runReview(args []string, out, errOut io.Writer) int {
 		return nil
 	})
 	var history, takes, sets reviewArgs
+	f.StringVar(&opts.WatchLog, "watch-log", "", "protect previously seen drivers using maize watch --json output with --unobserved")
+	f.BoolVar(&opts.Unobserved, "unobserved", false, "review unobserved PCI and USB driver modules on this machine (requires --kernel-tree)")
 	f.BoolVar(&opts.Storage, "storage", false, "trace the exact --root mount through the current system's sysfs and focus on storage options")
 	f.StringVar(&opts.Initramfs, "initramfs", "", "inspect a raw or whole-gzip newc image for input config storage files (implies --storage)")
 	f.BoolVar(&opts.Evidence, "evidence", false, "focus on devices, loaded modules, and installed packages (requires --kernel-tree)")
@@ -70,6 +72,17 @@ func runReview(args []string, out, errOut io.Writer) int {
 	if opts.Live && opts.Tree == "" || !opts.Live && len(sets) > 0 {
 		fmt.Fprintln(errOut, "Use --live --kernel-tree TRUSTED_TREE to evaluate edits. This executes kernel build tools.")
 		return 2
+	}
+	if opts.WatchLog != "" && !opts.Unobserved {
+		fmt.Fprintln(errOut, "Use --watch-log FILE with --unobserved.")
+		return 2
+	}
+	if opts.Unobserved {
+		if opts.Root != "/" || opts.Storage || opts.Initramfs != "" || *all || opts.Tree == "" {
+			fmt.Fprintln(errOut, "Use --unobserved --kernel-tree DIR on the live root without --storage, --initramfs, or --all.")
+			return 2
+		}
+		opts.Evidence = true
 	}
 	if opts.Evidence && opts.Tree == "" {
 		fmt.Fprintln(errOut, "Use --evidence with --kernel-tree DIR to match drivers and package rules.")
@@ -146,13 +159,19 @@ func runReview(args []string, out, errOut io.Writer) int {
 			} else if opts.Evidence {
 				include = len(row.Evidence) > 0
 			}
-			if r.Pending[row.Symbol] != "" || (row.Matches(*query) && (*all || *query != "" || include)) {
+			match := row.Matches(*query) && (*all || *query != "" || include)
+			if opts.Unobserved {
+				match = row.Unobserved != nil && row.Matches(*query)
+			}
+			if r.Pending[row.Symbol] != "" || match {
 				rows = append(rows, row)
 			}
 		}
 		r.Rows = rows
 		if *format == "json" {
 			err = json.NewEncoder(out).Encode(r)
+		} else if opts.Unobserved && !*verbose && r.Preview == nil && len(r.Pending) == 0 && created == "" && r.Modules == nil {
+			err = printDrivers(out, r)
 		} else {
 			err = printReview(out, r, *verbose || *query != "", created)
 		}
@@ -245,6 +264,9 @@ func contextLines(r *review.Report) []string {
 
 func evidenceLines(row review.Row) []string {
 	var lines []string
+	if u := row.Unobserved; u != nil {
+		lines = append(lines, "No current device match or loaded module   "+safe(u.Module), "  "+safe(u.File)+"   "+safe(u.Rule), "  Check unplugged devices and other boot paths before disabling.")
+	}
 	if row.Running != "" {
 		lines = append(lines, "Running kernel   "+safe(row.Running))
 	}
@@ -264,6 +286,31 @@ func evidenceLines(row review.Row) []string {
 		}
 	}
 	return lines
+}
+
+func printDrivers(w io.Writer, r *review.Report) error {
+	var b strings.Builder
+	fmt.Fprintf(&b, "Unobserved PCI and USB modules   %d matches\n", len(r.Rows))
+	if c := r.Coverage; c != nil {
+		fmt.Fprintf(&b, "Running %s   Source tree %s   %d installed packages\n", safe(c.RunningRelease), safe(c.TargetRelease), c.Installed)
+	}
+	for _, msg := range r.Warnings {
+		fmt.Fprintln(&b, safe(msg))
+	}
+	for _, msg := range r.Storage.Warnings {
+		fmt.Fprintln(&b, safe(msg))
+	}
+	fmt.Fprintln(&b)
+	for i, row := range r.Rows {
+		if i == 30 {
+			fmt.Fprintf(&b, "... %d more. Narrow the list with --symbol NAME.\n", len(r.Rows)-i)
+			break
+		}
+		fmt.Fprintf(&b, "  %-20s %-36s %s\n", safe(row.Unobserved.Module), safe(row.Symbol)+"=m", safe(row.Prompt))
+	}
+	fmt.Fprintln(&b, "Use --verbose for module files, build rules, boot details, and Kconfig help.")
+	_, err := io.WriteString(w, b.String())
+	return err
 }
 
 func printReview(w io.Writer, r *review.Report, verbose bool, output string) error {

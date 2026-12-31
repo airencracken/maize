@@ -30,7 +30,7 @@ var version = "0.2.0"
 const usage = `maize proposes and explains Gentoo kernel configuration changes
 
 Usage:
-  maize review [--storage] [--initramfs FILE] [--module-release RELEASE] [--evidence] [--live] [--kernel-tree PATH] [--config PATH] [--reference PATH] [--tui|--json]
+  maize review [--storage] [--initramfs FILE] [--module-release RELEASE] [--evidence] [--unobserved [--watch-log FILE]] [--live] [--kernel-tree PATH] [--config PATH] [--reference PATH] [--tui|--json]
   maize boot --verify --firmware ROM (--boot-disk RAW|--boot-iso ISO) [--root-disk RAW] [--tui|--json]
   maize boot --busybox FILE --kernel-config FILE --device DEVICE --fs TYPE [--output FILE.cpio] [--tui|--json]
   maize rescue (--native BUSYBOX|--base IMAGE|--dracut RELEASE|--genkernel TREE) [--cryptsetup FILE] [--lvm FILE] [--lvm-snapshots classic|thin|both] [--btrfs FILE] [--output FILE.cpio] [--tui|--json]
@@ -40,6 +40,7 @@ Usage:
   maize migrate --old-kconfig PATH --new-kconfig PATH --old-config PATH --new-config PATH
   maize check [inspection options]
   maize impact --config PATH [inspection options]
+  maize watch [--once] [--unbound] [--reference-modules DIR] [--kernel-tree DIR] [--json|--tui]
   maize observe --output PATH [--root /]
   maize --version
 `
@@ -74,6 +75,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runCheck(args[1:], stdout, stderr)
 	case "impact":
 		return runImpact(args[1:], stdout, stderr)
+	case "watch":
+		return runWatch(args[1:], stdout, stderr)
 	case "observe":
 		return runObserve(args[1:], stdout, stderr)
 	default:

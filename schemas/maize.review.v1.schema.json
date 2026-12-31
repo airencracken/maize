@@ -99,6 +99,10 @@
           "change": {"enum": ["disabled", "modular", "missing", "changed", "new", "history", "same"]},
           "values": {"type": "object", "propertyNames": {"$ref": "#/$defs/source"}, "additionalProperties": {"type": "string"}},
           "prompt": {"type": "string"}, "help": {"type": "string"},
+          "unobserved": {
+            "type": "object", "additionalProperties": false, "required": ["module", "file", "rule"],
+            "properties": {"module": {"type": "string"}, "file": {"type": "string"}, "rule": {"type": "string"}}
+          },
           "target_select_rules": {"$ref": "#/$defs/strings"},
           "running": {"type": "string"},
           "evidence": {

@@ -28,17 +28,17 @@ type evaluated struct {
 }
 
 type desk struct {
-	cache                              []evaluated
-	evaluate                           func(map[kernel.Symbol]kernel.State) (*review.Preview, error)
-	revision                           int
-	storage, hasEvidence, focus        bool
-	busy, effects                      bool
-	failure                            string
-	report                             *review.Report
-	items                              []int
-	width, height, pos, source, offset int
-	query, message, output             string
-	search, all, boot, pending, plain  bool
+	cache                                              []evaluated
+	evaluate                                           func(map[kernel.Symbol]kernel.State) (*review.Preview, error)
+	revision                                           int
+	unobserved, canReview, storage, hasEvidence, focus bool
+	busy, effects                                      bool
+	failure                                            string
+	report                                             *review.Report
+	items                                              []int
+	width, height, pos, source, offset                 int
+	query, message, output                             string
+	search, all, boot, pending, plain                  bool
 }
 
 func reviewUI(opts review.Options, r *review.Report, q string, all bool, path string, w io.Writer) error {
@@ -47,7 +47,7 @@ func reviewUI(opts review.Options, r *review.Report, q string, all bool, path st
 		return errors.New("interactive review needs a terminal. Try --json")
 	}
 	_, plain := os.LookupEnv("NO_COLOR")
-	d := &desk{storage: opts.Storage && !all && q == "", hasEvidence: opts.Evidence || opts.Live, focus: !opts.Storage && opts.Evidence && !all && q == "", report: r, query: q, all: all, output: path, plain: plain}
+	d := &desk{unobserved: opts.Unobserved, canReview: opts.Unobserved, storage: opts.Storage && !all && q == "", hasEvidence: opts.Evidence || opts.Live, focus: !opts.Unobserved && !opts.Storage && opts.Evidence && !all && q == "", report: r, query: q, all: all, output: path, plain: plain}
 	d.boot = (opts.Storage || r.Modules != nil) && !opts.Live && q == "" && len(r.Pending) == 0
 	if opts.Live {
 		ctx, cancel := context.WithCancel(context.Background())
@@ -127,6 +127,10 @@ func (d *desk) filter() {
 	for i, row := range d.report.Rows {
 		if d.pending {
 			if d.report.Pending[row.Symbol] == "" {
+				continue
+			}
+		} else if d.unobserved {
+			if row.Unobserved == nil {
 				continue
 			}
 		} else if d.storage {
@@ -234,7 +238,16 @@ func (d *desk) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			d.storage, d.focus = false, false
 			d.pending = false
 			d.pos = 0
+		case "i":
+			if !d.canReview {
+				d.message = "Start with --unobserved --kernel-tree DIR for driver review."
+				return d, nil
+			}
+			d.unobserved = !d.unobserved
+			d.pending, d.all, d.focus, d.storage = false, false, false, false
+			d.pos, d.query = 0, ""
 		case "s":
+			d.unobserved = false
 			if d.report.Storage == nil {
 				d.message = "Use --storage with an exact block mount."
 				return d, nil
@@ -248,7 +261,7 @@ func (d *desk) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				d.message = "Add --evidence --kernel-tree DIR to match devices and packages."
 				return d, nil
 			}
-			d.storage = false
+			d.unobserved, d.storage = false, false
 			d.focus = !d.focus
 			d.query = ""
 			d.pending, d.all = false, false
@@ -256,6 +269,7 @@ func (d *desk) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "a":
 			d.storage, d.focus = false, false
 			d.query = ""
+			d.unobserved = false
 			d.all = !d.all
 			d.pending = false
 			d.pos = 0
@@ -327,7 +341,7 @@ func (d *desk) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "space", " ", "u", "y", "m", "n":
 			d.filter()
 			return d, d.refresh()
-		case "esc", "a", "e", "s", "p", "/":
+		case "esc", "a", "e", "i", "s", "p", "/":
 			d.filter()
 		default:
 			d.pos = min(d.pos, max(0, len(d.items)-1))
@@ -371,6 +385,9 @@ func (d *desk) details(row review.Row) []string {
 		lines = append(lines, d.paint(mint, "Why this option matters"))
 	}
 	lines = append(lines, evidenceLines(row)...)
+	if row.Unobserved != nil && len(d.report.Warnings) > 0 {
+		lines = append(lines, d.paint(gold, "Check evidence gaps with b before editing."))
+	}
 	for i, src := range d.report.Sources {
 		v := row.Values[src.ID]
 		if v == "" {
@@ -420,6 +437,9 @@ func (d *desk) render() string {
 		return "Maize   Resize to at least 64 x 15   q quit"
 	}
 	mode := "Changes"
+	if d.unobserved {
+		mode = "Unobserved drivers"
+	}
 	if d.storage {
 		mode = "Root storage"
 	}
@@ -478,6 +498,9 @@ func (d *desk) render() string {
 		if d.hasEvidence {
 			footer = " / find  s storage  e evidence  a all  p pending  b boot  q quit"
 		}
+	}
+	if d.canReview {
+		footer = " / find  i unobserved  e evidence  s storage  a all  b boot  q quit"
 	}
 	hint := " h/l source   space take   u undo   w write fragment   Ctrl+d/u help"
 	left := w / 2

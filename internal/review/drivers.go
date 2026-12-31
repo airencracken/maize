@@ -72,7 +72,7 @@ func bindings(ctx context.Context, tree string, observed map[string][]Evidence) 
 			for _, obj := range strings.Fields(match[2]) {
 				base, ok := strings.CutSuffix(obj, ".o")
 				name := moduleName(base)
-				if !ok || len(observed[name]) == 0 {
+				if !ok || observed != nil && len(observed[name]) == 0 {
 					continue
 				}
 				if old, seen := result[name]; seen {
@@ -91,6 +91,7 @@ func bindings(ctx context.Context, tree string, observed map[string][]Evidence) 
 }
 
 func pciNames(reader io.Reader, wanted map[string]string) {
+	all := len(wanted) == 0
 	sc := bufio.NewScanner(reader)
 	vendor, name := "", ""
 	for sc.Scan() {
@@ -104,7 +105,7 @@ func pciNames(reader io.Reader, wanted map[string]string) {
 		}
 		product, desc, ok := strings.Cut(s[1:], "  ")
 		key := vendor + ":" + product
-		if _, found := wanted[key]; found && ok {
+		if _, found := wanted[key]; (all || found) && ok && len(vendor) == 4 && len(product) == 4 {
 			wanted[key] = name + " " + desc
 		}
 	}

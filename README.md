@@ -102,6 +102,33 @@ provide explicit virtual filesystem locations:
 maize inspect --root /mnt/gentoo --sysfs /mnt/gentoo/sys --procfs /mnt/gentoo/proc
 ```
 
+## Find a missing driver
+
+Run `maize watch`, then plug in the device. Each new PCI function or USB
+interface gets its own line. The monitor polls once per second and can miss
+short connections. Press Ctrl+C to stop. No modules are loaded or settings
+changed. Use `maize watch --tui` for the last 200 events. Press `u` to filter
+unbound events, `j/k` to move, and `g` to follow new arrivals.
+
+```sh
+maize watch --once --unbound
+maize watch --reference-modules /lib/modules/OTHER_RELEASE --kernel-tree /usr/src/linux
+maize watch --json > devices.jsonl
+```
+
+When your minimal kernel lacks the alias, point `--reference-modules` at a
+broader kernel's installed module directory. A reference match identifies a
+candidate to check in your own tree. USB class hints are less specific.
+An unbound interface can be normal. If the module exists, check probe errors,
+firmware, and binding policy. Maize looks up direct Kbuild rules in the running
+release's source link when available. The running value, when shown, comes
+from the running kernel configuration. Restart after changing module indexes.
+
+`--json` writes an initial inventory and one [report](schemas/maize.watch.v1.schema.json)
+per change batch. Save the full stream without `--unbound` to remember
+occasional devices. It includes timestamps, addresses, IDs, and device labels.
+Maize saves no history on its own.
+
 ## Review kernel changes
 
 ```sh
@@ -194,6 +221,27 @@ modules to literal object rules in the target tree. Ambiguous and dynamic
 rules may have no match. An empty result gives no assurance that disabling
 a symbol is safe. A mounted `--root` skips host hardware and running values.
 In JSON, inspect `coverage`, `warnings`, `rows[].running`, and `rows[].evidence`.
+
+### Look for modules you may be able to leave out
+
+```sh
+maize review --unobserved --kernel-tree /usr/src/linux
+maize review --unobserved --kernel-tree /usr/src/linux --watch-log devices.jsonl --json
+maize review --unobserved --kernel-tree /usr/src/linux --live --tui
+```
+
+Use the live root and a matching kernel tree. The optional watch log (up to
+32 MiB) protects previously seen aliases and driver names, including devices
+since unplugged. In the TUI, press `i` to return to unobserved drivers, `e`
+for evidence, or `s` for root storage. Only use `--live` with trusted sources.
+
+Candidates are installed PCI or USB modules set to `m` in both running and
+target configs with a unique literal object mapping. Maize excludes loaded
+modules, observed matches, recorded hard dependencies, and options with
+known device, package, storage, or select evidence. Check warnings for gaps.
+Other machines, alternate boot paths, incomplete package rules, and hardware
+you have yet to connect can all change the answer. Nothing is staged
+automatically. Keep a working boot entry when testing a smaller kernel.
 
 ### Preview a driver change with Kconfig
 
