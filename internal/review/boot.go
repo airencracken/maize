@@ -37,7 +37,7 @@ func readText(root *os.Root, name string, limit int64) (string, error) {
 }
 
 func (r *Report) bootEntries(root *os.Root) {
-	files := []string{"boot/grub/grub.cfg", "boot/grub2/grub.cfg", "boot/syslinux/syslinux.cfg", "boot/syslinux.cfg", "boot/extlinux/extlinux.conf", "boot/extlinux.conf"}
+	files := []string{"boot/grub/grub.cfg", "boot/grub2/grub.cfg", "boot/syslinux/syslinux.cfg", "boot/syslinux.cfg", "boot/extlinux/extlinux.conf", "boot/extlinux/extlinux.cfg", "boot/extlinux/syslinux.cfg", "boot/syslinux/extlinux.conf", "boot/extlinux.conf"}
 	for _, dir := range []string{"boot/loader/entries", "boot/efi/loader/entries", "efi/loader/entries"} {
 		list, err := fs.ReadDir(root.FS(), dir)
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {

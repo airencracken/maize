@@ -192,10 +192,14 @@ func contextLines(r *review.Report) []string {
 	}
 	lines = append(lines, "", "Boot entries (literal paths only, active entry unknown)")
 	if len(r.Boot) == 0 {
-		lines = append(lines, "  No readable GRUB, Syslinux, Extlinux, or BLS entries found.")
+		lines = append(lines, "  No readable GRUB, Syslinux, Extlinux, BLS, or EFI entries found.")
 	}
 	for _, entry := range r.Boot {
-		lines = append(lines, "  "+safe(entry.Title)+"  ["+safe(entry.File)+"]", "    Kernel  "+safe(entry.Kernel))
+		label := "Kernel"
+		if strings.HasPrefix(entry.File, "sys/firmware/efi/") || strings.HasSuffix(strings.ToLower(entry.Kernel), ".efi") {
+			label = "EFI executable"
+		}
+		lines = append(lines, "  "+safe(entry.Title)+"  ["+safe(entry.File)+"]", "    "+label+"  "+safe(entry.Kernel))
 		if len(entry.Configs) > 0 {
 			lines = append(lines, "    Release matches  "+strings.Join(entry.Configs, ", "))
 		}

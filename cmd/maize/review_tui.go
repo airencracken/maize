@@ -528,6 +528,7 @@ func (d *desk) render() string {
 }
 
 type rescueScreen struct {
+	title                 string
 	text                  string
 	width, height, offset int
 	build, confirmed      bool
@@ -563,16 +564,16 @@ func (s *rescueScreen) View() tea.View {
 	lines := strings.Split(ansi.Hardwrap(s.text, max(1, s.width-2), true), "\n")
 	n := max(1, s.height-4)
 	start := min(s.offset, max(0, len(lines)-n))
-	v := tea.NewView(" MAIZE  /  Rescue\n\n" + strings.Join(lines[start:min(len(lines), start+n)], "\n") + "\n" + hint)
+	v := tea.NewView(" MAIZE  /  " + s.title + "\n\n" + strings.Join(lines[start:min(len(lines), start+n)], "\n") + "\n" + hint)
 	v.AltScreen = true
 	return v
 }
-func rescueUI(text string, build bool, w io.Writer) (bool, error) {
+func imageUI(title, text string, build bool, w io.Writer) (bool, error) {
 	f, ok := w.(*os.File)
 	if !ok || !term.IsTerminal(int(os.Stdin.Fd())) || !term.IsTerminal(int(f.Fd())) {
 		return false, errors.New("interactive rescue needs a terminal")
 	}
-	s := &rescueScreen{text: text, build: build}
+	s := &rescueScreen{title: title, text: text, build: build}
 	_, err := tea.NewProgram(s, tea.WithOutput(w)).Run()
 	return s.confirmed, err
 }

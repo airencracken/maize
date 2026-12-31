@@ -31,6 +31,7 @@ const usage = `maize proposes and explains Gentoo kernel configuration changes
 
 Usage:
   maize review [--module-release RELEASE] [--live --kernel-tree PATH] [--config PATH] [--reference PATH] [--tui|--json]
+  maize boot --busybox FILE --kernel-config FILE --device DEVICE --fs TYPE [--output FILE.cpio] [--tui|--json]
   maize rescue (--native BUSYBOX|--base IMAGE|--dracut RELEASE|--genkernel TREE) [--output FILE.cpio] [--tui|--json]
   maize inspect [--root /] [--config PATH] [--format text|json]
   maize generate --kernel-tree PATH --output PATH [--experimental-best-guess|--experimental-minimize] [inspection options]
@@ -56,6 +57,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		fmt.Fprintf(stdout, "maize %s\n", version)
 		return 0
+	case "boot":
+		return runBoot(args[1:], stdout, stderr)
 	case "rescue":
 		return runRescue(args[1:], stdout, stderr)
 	case "review":

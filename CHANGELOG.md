@@ -2,6 +2,11 @@
 
 ## v0.2.0 (candidate)
 
+- Build a normal-boot image with `maize boot`. Preview GRUB, EXTLINUX,
+  systemd-boot, or EFI stub entries. Test the handoff to init on ext4 or
+  a Btrfs subvolume inside LVM on LUKS2.
+- Inspect live EFI file entries and unified kernel candidates during review.
+  Mounted targets ignore the host's firmware variables.
 - Build a standalone rescue initramfs directly from trusted static BusyBox
   and Arise binaries with `maize rescue --native`. Preview both digests, use
   the terminal confirmation screen, or inspect `maize.rescue/v2` JSON.

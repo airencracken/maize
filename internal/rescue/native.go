@@ -25,15 +25,19 @@ func busyBox(name string, arise []byte) ([]byte, error) {
 	if a.Machine != b.Machine || a.Class != b.Class || a.Data != b.Data {
 		return nil, errors.New("architecture differs from Arise")
 	}
+	return data, checkApplets(data, "sh", "mount", "sleep")
+}
+
+func checkApplets(data []byte, applets ...string) error {
 	if !bytes.Contains(data, []byte("BusyBox v")) {
-		return nil, errors.New("expected a static BusyBox executable")
+		return errors.New("expected a static BusyBox executable")
 	}
-	for _, applet := range []string{"sh", "mount", "sleep"} {
+	for _, applet := range applets {
 		if !bytes.Contains(data, []byte("\x00"+applet+"\x00")) {
-			return nil, errors.New("could not find required BusyBox applet " + applet)
+			return errors.New("could not find required BusyBox applet " + applet)
 		}
 	}
-	return data, nil
+	return nil
 }
 
 func (p *Plan) nativeImage(w io.Writer) error {

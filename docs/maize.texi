@@ -76,6 +76,23 @@ loadability or initramfs coverage.
 maize review --root /mnt/gentoo --module-release 6.15-gentoo --json
 @end example
 
+@section boot
+Preview a separate normal boot image with static tools and built-in drivers.
+Keep a working boot entry.  Maize leaves the bootloader alone.
+
+@example
+maize boot --busybox ./busybox --kernel-config ./target.config \
+  --device /dev/sda2 --fs btrfs --subvol @@root \
+  --loader extlinux --linux /vmlinuz --initrd /boot.cpio
+@end example
+
+Add @option{--cryptsetup FILE} for LUKS or @option{--lvm FILE --lv VG/LV}
+for a single physical volume.  Supply the outer device.  The root mounts
+read-only before handoff to @file{/sbin/init}.  Check additional drivers
+with @option{--require-built-in SYMBOL}.  No modules or firmware are added.
+Use @option{--json} or @option{--tui} to review the plan and
+@option{--output FILE} to create a new image.
+
 @section rescue
 
 Build an independent, local root shell with trusted static executables.

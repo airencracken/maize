@@ -15,11 +15,19 @@ _maize()
 	fi
 
 	if (( COMP_CWORD == 1 )); then
-		COMPREPLY=( $(compgen -W "inspect review rescue generate migrate check impact observe version help --version" -- "$cur") )
+		COMPREPLY=( $(compgen -W "inspect review boot rescue generate migrate check impact observe version help --version" -- "$cur") )
 		return
 	fi
 
 	case "$prev" in
+		--fs)
+			COMPREPLY=( $(compgen -W "ext4 btrfs xfs f2fs" -- "$cur") )
+			return
+			;;
+		--loader)
+			COMPREPLY=( $(compgen -W "grub extlinux systemd-boot efi-stub" -- "$cur") )
+			return
+			;;
 		--color)
 			COMPREPLY=( $(compgen -W "auto always never" -- "$cur") )
 			return
@@ -36,7 +44,7 @@ _maize()
 			COMPREPLY=( $(compgen -d -- "$cur") )
 			return
 			;;
-		--baseline|--history|--reference|--kernel-config|--native|--base|--arise|--config|--old-kconfig|--new-kconfig|--old-config|--new-config|--output)
+		--busybox|--lvm|--cryptsetup|--baseline|--history|--reference|--kernel-config|--native|--base|--arise|--config|--old-kconfig|--new-kconfig|--old-config|--new-config|--output)
 			COMPREPLY=( $(compgen -f -- "$cur") )
 			return
 			;;
@@ -61,6 +69,9 @@ _maize()
 	case "$command" in
 		review)
 			COMPREPLY=( $(compgen -W "--root --config --baseline --reference --history --module-release --live --set --kernel-tree --symbol --all --verbose --take --output --tui --json --format --help" -- "$cur") )
+			;;
+		boot)
+			COMPREPLY=( $(compgen -W "--kernel-config --busybox --device --fs --subvol --cryptsetup --lv --lvm --loader --linux --initrd --microcode --require-built-in --output --json --tui --help" -- "$cur") )
 			;;
 		rescue)
 			COMPREPLY=( $(compgen -W "--native --kernel-config --require-built-in --base --genkernel --dracut --arise --output --tui --json --format --help" -- "$cur") )

@@ -25,6 +25,7 @@ including nichoski/kergen.
 ```text
 maize review --tui
 maize review --config ./maize.config --symbol EXT4_FS --json
+maize boot --busybox ./busybox --kernel-config ./target.config --device /dev/sda2 --fs ext4
 maize rescue --dracut 6.11.0-gentoo
 maize inspect
 maize inspect --config /usr/src/linux/.config
@@ -190,6 +191,20 @@ means at least one file was recorded for this release. Check the files,
 module compatibility, and initramfs before switching. On the target system,
 select the intended kernel and use `arise --pretend @module-rebuild` to
 preview the full external module set.
+
+## Build a normal boot image
+
+Use `maize boot` to preview an initramfs for a specific root device. The
+builder can unlock LUKS, activate a logical volume, mount a Btrfs subvolume
+or another supported filesystem, and hand off to the installed init.
+Review the [boot guide](docs/boot.md) before adding a trial entry.
+Keep a known-good fallback. No bootloader changes are made.
+
+```sh
+maize boot --busybox ./busybox --kernel-config ./target.config \
+  --device /dev/nvme0n1p2 --fs btrfs --subvol @root \
+  --loader grub --linux /vmlinuz --initrd /boot.cpio --json
+```
 
 ## Build a rescue image
 

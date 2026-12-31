@@ -64,7 +64,7 @@
 	</section>
 	<section class="guide" id="guide">
 		<div class="wrap">
-			<p class="tag">Field guide / 01–03</p>
+			<p class="tag">Field guide / 01–05</p>
 			<h2>Before the next reboot</h2>
 			<article>
 				<h3>Find the last good config</h3>
@@ -75,6 +75,13 @@
 				<h3>Check external drivers</h3>
 				<div><p>Use the exact kernel release, including your local suffix. Inspect the installed package records for drivers that may need a rebuild. From a rescue shell, add <code>--root /mnt/gentoo</code>.</p>
 				<pre><code>bin/maize review --module-release 7.3.9-gentoo --json</code></pre></div>
+			</article>
+			<article>
+				<h3>Test a new boot path</h3>
+				<div><p>Preview a normal boot image and a separate GRUB, EXTLINUX, systemd-boot, or EFI stub entry. Keep your working entry. The kernel must have built-in storage drivers.</p>
+				<pre><code>bin/maize boot --busybox ./busybox --kernel-config ./target.config \
+  --device /dev/nvme0n1p2 --fs btrfs --subvol @root</code></pre>
+				<p>Our <a href="https://github.com/airencracken/maize/blob/master/scripts/boot-root.py">guest test</a> unlocked LUKS2, activated an LVM volume, mounted a Btrfs subvolume, and started init. Read the <a href="https://github.com/airencracken/maize/blob/master/docs/boot.md">boot guide</a> before staging an image.</p></div>
 			</article>
 			<article>
 				<h3>Prepare a fallback</h3>

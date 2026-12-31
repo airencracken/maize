@@ -57,7 +57,7 @@ func runRescue(args []string, out, stderr io.Writer) int {
 		}
 	}
 	if *ui {
-		ok, err := rescueUI(rescueText(p), *output != "" && !p.Blocked(), out)
+		ok, err := imageUI("Rescue", rescueText(p), *output != "" && !p.Blocked(), out)
 		if err != nil {
 			fmt.Fprintln(stderr, safe(err.Error()))
 			return 1

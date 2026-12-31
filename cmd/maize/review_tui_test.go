@@ -121,3 +121,19 @@ func TestBootViewShowsExternalModules(t *testing.T) {
 		t.Fatal(screen)
 	}
 }
+
+func TestNormalBootConfirmation(t *testing.T) {
+	s := rescueScreen{title: "Normal boot", text: "Image withheld", width: 90, height: 10}
+	if !strings.Contains(s.View().Content, "Normal boot") || strings.Contains(s.View().Content, "y create") {
+		t.Fatal(s.View())
+	}
+	s.Update(tea.KeyPressMsg{Code: 'y', Text: "y"})
+	if s.confirmed {
+		t.Fatal("confirmed a blocked image")
+	}
+	s.build = true
+	s.Update(tea.KeyPressMsg{Code: 'y', Text: "y"})
+	if !s.confirmed {
+		t.Fatal("ready image was not confirmed")
+	}
+}

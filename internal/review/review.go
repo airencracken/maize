@@ -83,6 +83,11 @@ func Load(ctx context.Context, o Options) (*Report, error) {
 		}
 	}
 	r.bootEntries(root)
+	r.unifiedKernels(root)
+	// A mounted target may expose the rescue host's firmware through /sys.
+	if filepath.Clean(o.Root) == "/" {
+		r.firmwareEntries(root)
+	}
 	var saved []string
 	entries, err := fs.ReadDir(root.FS(), "boot")
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -252,6 +257,9 @@ func Load(ctx context.Context, o Options) (*Report, error) {
 				continue
 			}
 			name := filepath.Base(entry.Kernel)
+			if strings.HasSuffix(strings.ToLower(name), ".efi") {
+				name = name[:len(name)-4]
+			}
 			if name == "vmlinuz-"+src.Release || name == "kernel-"+src.Release || name == "bzImage-"+src.Release {
 				r.Boot[i].Configs = append(r.Boot[i].Configs, src.ID)
 			}
