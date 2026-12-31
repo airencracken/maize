@@ -236,9 +236,10 @@ boundary and is covered by contract fixtures. Subprocess adapters are not.
 
 ## Guided installation and stage4 recovery
 
-A future guided installer could own the decisions that span packages,
-storage, and boot. Start with a read-only plan for an already mounted
-target. Keep one plan for CLI text, JSON, and interactive review.
+**Awaken** is the planned guided installer for Gentoo. It will coordinate
+package selection, storage layout, and boot preparation. Start with a
+read-only plan for an already mounted target. Keep one plan for CLI text,
+JSON, and interactive review.
 
 - Identify the target separately from the running system. Show mount points,
   stable disk identifiers, profiles, repositories, and selected package sets.
