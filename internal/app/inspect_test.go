@@ -9,6 +9,7 @@ import (
 
 	shared "github.com/airencracken/gentooling"
 	"github.com/airencracken/maize/internal/app"
+	"github.com/airencracken/maize/internal/domain"
 	"github.com/airencracken/maize/internal/recommend"
 )
 
@@ -107,5 +108,43 @@ func write(t *testing.T, path, value string) {
 	}
 	if err := os.WriteFile(path, []byte(value), 0o644); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestResolvedNetworkDevices(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		pkg, config string
+		want        recommend.Action
+	}{
+		{"systemd-261.2", "# CONFIG_NETDEVICES is not set", recommend.ActionEnable},
+		{"systemd-261.2", "CONFIG_NETDEVICES=y", recommend.ActionKeep},
+		{"systemd-utils-261.2", "# CONFIG_NETDEVICES is not set", ""},
+	} {
+		paths := inspectionFixture(t)
+		for name, value := range map[string]string{
+			"CONTENTS": "", "EAPI": "8", "SLOT": "0", "repository": "gentoo",
+			"IUSE": "resolvconf", "USE": "",
+		} {
+			write(t, filepath.Join(paths.VDB, "sys-apps", tc.pkg, name), value)
+		}
+		inspection, err := app.Inspect(t.Context(), paths, nil, "guest.config", strings.NewReader(tc.config+"\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got recommend.Action
+		for _, r := range inspection.Recommendations {
+			if r.Symbol.String() != "CONFIG_NETDEVICES" {
+				continue
+			}
+			if r.Disposition != domain.Recommended || len(r.Evidence) != 1 ||
+				r.Evidence[0].Source != "sys-apps/"+tc.pkg || !strings.Contains(r.Evidence[0].Detail, "systemd-resolved") {
+				t.Fatalf("unexpected network device evidence: %+v", r)
+			}
+			got = r.Action
+		}
+		if got != tc.want {
+			t.Errorf("%s with %s: got %q, want %q", tc.pkg, tc.config, got, tc.want)
+		}
 	}
 }

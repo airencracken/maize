@@ -19,6 +19,12 @@ semantic migration classification, and hardware inventory values. See
 [docs/plan.md](docs/plan.md) for the product plan and
 [docs/architecture.md](docs/architecture.md) for component boundaries.
 
+For a minimal kernel running `systemd-resolved`, keep `CONFIG_NETDEVICES=y`
+even on a loopback-only guest. Without it, binding the local DNS listener
+to an interface can fail with `Protocol not available`. Maize shows this
+as advice when `sys-apps/systemd` is installed. Check whether you actually
+use the service before changing your kernel.
+
 See [docs/prior-art.md](docs/prior-art.md) for acknowledgment of earlier work,
 including nichoski/kergen.
 
