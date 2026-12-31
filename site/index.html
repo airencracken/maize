@@ -6,6 +6,7 @@
 	<meta name="description" content="Compare Gentoo kernel configurations, preview Kconfig changes, and check external modules before you boot.">
 	<title>Maize — Kernel configuration for Gentoo</title>
 	<link rel="icon" href="maize.svg" type="image/svg+xml">
+	<script src="theme.js"></script>
 	<link rel="stylesheet" href="maize.css">
 </head>
 <body>
@@ -15,6 +16,7 @@
 		<a href="#guide">Field guide</a>
 		<a href="#build">Build</a>
 		<a href="https://github.com/airencracken/maize">GitHub <span aria-hidden="true">↗</span></a>
+		<button id="theme" aria-label="Dark mode" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg></button>
 	</nav>
 </header>
 <main>
@@ -23,7 +25,19 @@
 			<p class="tag"><i></i> Gentoo Linux / Kernel configuration</p>
 			<h1>Change one <br>option. <em>See <br>what follows.</em></h1>
 			<p class="intro">Maize shows how a kernel setting affects other drivers, installed packages, and the path to your root filesystem. Start with a config you know works.</p>
-			<a class="button" href="#build">Build Maize <span aria-hidden="true">↓</span></a>
+			<div class="actions">
+				<a class="button" href="#preview">Try a change <span aria-hidden="true">↓</span></a>
+				<a href="#build">Build Maize</a>
+			</div>
+		</div>
+		<img class="field" src="cornfield.svg" width="640" height="470" alt="">
+	</section>
+	<section class="wrap preview" id="preview">
+		<div>
+			<p class="tag"><i></i> Kconfig preview</p>
+			<h2>One switch, <br>several drivers.</h2>
+			<p class="intro">This kernel boots with NVMe built in. Switch to a module or turn it off to see which other options Kconfig changes for you.</p>
+			<p class="intro">If your root disk uses NVMe, check how the kernel will reach it before you reboot.</p>
 		</div>
 		<div class="sample">
 			<fieldset>
