@@ -40,6 +40,14 @@ compare a saved kernel with the current configuration.  Use @option{--config}
 to review a proposal against the running configuration.  Choose a different
 original with @option{--baseline}, a binary kernel config with
 @option{--reference}, and saved copies with repeated @option{--history}.
+Trace the mounted root with @code{maize review --storage}.
+For another mount, supply @option{--root /mnt/gentoo} explicitly.
+Storage review uses the current mount table and sysfs.
+Add @option{--initramfs FILE} to check for tools and release-matched
+modules in raw or whole-gzip newc. This covers the input configuration.
+Press @kbd{s} for storage symbols, @kbd{b} for the trace, and @kbd{v}
+for live effects. Verify the new image before changing the default boot.
+
 Search by package, PCI model, or driver with
 @code{maize review --evidence --kernel-tree /usr/src/linux --symbol nvme}.
 Press @kbd{e} for options with evidence and @kbd{b} to check coverage.

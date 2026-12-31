@@ -155,3 +155,20 @@ func TestEvidenceKeys(t *testing.T) {
 		t.Fatal(d.render())
 	}
 }
+
+func TestStorageFocusAndWarning(t *testing.T) {
+	d := desk{plain: true, width: 90, height: 22, report: &review.Report{
+		Sources: []review.Source{{ID: "base"}, {ID: "target"}}, Storage: &review.StorageReview{},
+		Rows:    []review.Row{{Symbol: "CONFIG_A", Change: "changed"}, {Symbol: "CONFIG_DM_CRYPT", Change: "same", Evidence: []review.Evidence{{Kind: "storage", Detail: "cryptroot"}}}},
+		Preview: &review.Preview{StorageChanges: 1},
+	}, evaluate: func(map[kernel.Symbol]kernel.State) (*review.Preview, error) { return nil, nil }}
+	d.filter()
+	d.Update(tea.KeyPressMsg{Code: 's', Text: "s"})
+	if len(d.items) != 1 || d.items[0] != 1 || !strings.Contains(d.render(), "cryptroot") || !strings.Contains(d.render(), "Check root (1)") {
+		t.Fatal(d.render())
+	}
+	d.Update(tea.KeyPressMsg{Code: 'b', Text: "b"})
+	if !strings.Contains(d.render(), "Storage and boot") {
+		t.Fatal(d.render())
+	}
+}

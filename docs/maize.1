@@ -58,6 +58,18 @@ Live editing includes these checks.
 Driver matches are suggestions based on literal object rules.
 A mounted root skips the running machine's devices and kernel settings.
 .PP
+Run
+.B maize review --storage
+to trace the exact root mount through its block devices.
+For a mounted target, use
+.BR "maize review --root /mnt/gentoo --storage" .
+This reads the current system's mount table and sysfs.
+Add
+.B --initramfs FILE
+to look for tools and release-matched modules in raw or whole-gzip newc.
+This covers the input configuration only.
+Press s for storage symbols, b for the trace, and v for live effects.
+.PP
 To simulate a change, use
 .BR "maize review --live --kernel-tree /usr/src/linux --set BLK_DEV_NVME=m" .
 Use a trusted tree because this executes Kconfig tools and may invoke make.

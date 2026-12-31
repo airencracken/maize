@@ -14,10 +14,11 @@ import (
 )
 
 type Preview struct {
-	Release  string          `json:"release"`
-	Evidence PackageEvidence `json:"package_evidence"`
-	Changes  []Effect        `json:"changes"`
-	Rejected int             `json:"rejected"`
+	StorageChanges int             `json:"storage_changes,omitempty"`
+	Release        string          `json:"release"`
+	Evidence       PackageEvidence `json:"package_evidence"`
+	Changes        []Effect        `json:"changes"`
+	Rejected       int             `json:"rejected"`
 }
 
 type PackageEvidence struct {
@@ -64,6 +65,7 @@ func selectRules(selectors []selector, config kernel.Config) []string {
 }
 
 type Simulator struct {
+	storage        map[kernel.Symbol][]Evidence
 	drivers        map[kernel.Symbol][]Evidence
 	selectors      map[kernel.Symbol][]selector
 	depends        map[kernel.Symbol][]string
@@ -81,7 +83,7 @@ func NewSimulator(ctx context.Context, r *Report, o Options) (*Simulator, error)
 	if err != nil {
 		return nil, err
 	}
-	s := &Simulator{selectors: r.selectors, depends: r.depends, session: session, target: r.Sources[1].config}
+	s := &Simulator{storage: r.Storage.evidence(), selectors: r.selectors, depends: r.depends, session: session, target: r.Sources[1].config}
 	s.release, err = kernel.InstalledSourceRelease(o.Tree)
 	if err != nil {
 		session.Close()
@@ -232,6 +234,19 @@ func (s *Simulator) compare(after kernel.Config, requests map[kernel.Symbol]kern
 			e.Requirements = append(e.Requirements, req)
 		}
 		e.Boot = bootConcern(e)
+		if old != next && (old == "y" || old == "m") && next != "y" && len(s.storage[k]) > 0 {
+			p.StorageChanges++
+			var reasons []string
+			for _, ev := range s.storage[k] {
+				reasons = append(reasons, ev.Detail)
+			}
+			if next == "m" {
+				e.Boot = "Include the matching module and its dependencies in the new initramfs. "
+			} else {
+				e.Boot = "This change could prevent mounting root. "
+			}
+			e.Boot += "Required by " + strings.Join(reasons, ", ") + "."
+		}
 		p.Changes = append(p.Changes, e)
 	}
 	// Keep rejected requests and early boot concerns visible in long cascades.

@@ -31,7 +31,7 @@ type desk struct {
 	cache                              []evaluated
 	evaluate                           func(map[kernel.Symbol]kernel.State) (*review.Preview, error)
 	revision                           int
-	hasEvidence, focus                 bool
+	storage, hasEvidence, focus        bool
 	busy, effects                      bool
 	failure                            string
 	report                             *review.Report
@@ -47,8 +47,8 @@ func reviewUI(opts review.Options, r *review.Report, q string, all bool, path st
 		return errors.New("interactive review needs a terminal. Try --json")
 	}
 	_, plain := os.LookupEnv("NO_COLOR")
-	d := &desk{hasEvidence: opts.Evidence || opts.Live, focus: opts.Evidence && !all && q == "", report: r, query: q, all: all, output: path, plain: plain}
-	d.boot = r.Modules != nil && !opts.Live && q == "" && len(r.Pending) == 0
+	d := &desk{storage: opts.Storage && !all && q == "", hasEvidence: opts.Evidence || opts.Live, focus: !opts.Storage && opts.Evidence && !all && q == "", report: r, query: q, all: all, output: path, plain: plain}
+	d.boot = (opts.Storage || r.Modules != nil) && !opts.Live && q == "" && len(r.Pending) == 0
 	if opts.Live {
 		ctx, cancel := context.WithCancel(context.Background())
 		var mu sync.Mutex
@@ -127,6 +127,10 @@ func (d *desk) filter() {
 	for i, row := range d.report.Rows {
 		if d.pending {
 			if d.report.Pending[row.Symbol] == "" {
+				continue
+			}
+		} else if d.storage {
+			if !row.SupportsRoot() {
 				continue
 			}
 		} else if d.focus {
@@ -224,23 +228,33 @@ func (d *desk) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "/":
 			d.search = true
 			d.query = ""
-			d.focus = false
+			d.storage, d.focus = false, false
 		case "esc":
 			d.query = ""
-			d.focus = false
+			d.storage, d.focus = false, false
 			d.pending = false
+			d.pos = 0
+		case "s":
+			if d.report.Storage == nil {
+				d.message = "Use --storage with an exact block mount."
+				return d, nil
+			}
+			d.storage = !d.storage
+			d.query = ""
+			d.pending, d.all, d.focus = false, false, false
 			d.pos = 0
 		case "e":
 			if !d.hasEvidence {
 				d.message = "Add --evidence --kernel-tree DIR to match devices and packages."
 				return d, nil
 			}
+			d.storage = false
 			d.focus = !d.focus
 			d.query = ""
 			d.pending, d.all = false, false
 			d.pos = 0
 		case "a":
-			d.focus = false
+			d.storage, d.focus = false, false
 			d.query = ""
 			d.all = !d.all
 			d.pending = false
@@ -313,7 +327,7 @@ func (d *desk) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "space", " ", "u", "y", "m", "n":
 			d.filter()
 			return d, d.refresh()
-		case "esc", "a", "e", "p", "/":
+		case "esc", "a", "e", "s", "p", "/":
 			d.filter()
 		default:
 			d.pos = min(d.pos, max(0, len(d.items)-1))
@@ -406,6 +420,9 @@ func (d *desk) render() string {
 		return "Maize   Resize to at least 64 x 15   q quit"
 	}
 	mode := "Changes"
+	if d.storage {
+		mode = "Root storage"
+	}
 	if d.focus {
 		mode = "Devices and packages"
 	}
@@ -423,6 +440,9 @@ func (d *desk) render() string {
 	}
 	if d.boot {
 		mode = "Sources and boot"
+		if d.report.Storage != nil {
+			mode = "Storage and boot"
+		}
 		if d.report.Modules != nil {
 			mode = "Modules and boot"
 		}
@@ -430,13 +450,18 @@ func (d *desk) render() string {
 	header := d.paint(gold, " MAIZE ") + " / " + mode + fmt.Sprintf("    %d matches    ", len(d.items)) + d.paint(mint, fmt.Sprintf("%d staged", len(d.report.Pending)))
 	if d.evaluate != nil {
 		status := "Resolving..."
+		color := mint
 		if d.failure != "" {
 			status = "Error"
 		}
 		if p := d.report.Preview; p != nil {
 			status = fmt.Sprintf("%d effects   %d rejected", len(p.Changes), p.Rejected)
+			if p.StorageChanges > 0 {
+				color = rose
+				status = fmt.Sprintf("Check root (%d)   v details   %d rejected", p.StorageChanges, p.Rejected)
+			}
 		}
-		header = d.paint(gold, " MAIZE ") + " " + mode + fmt.Sprintf("   %d staged   ", len(d.report.Pending)) + d.paint(mint, status)
+		header = d.paint(gold, " MAIZE ") + " " + mode + fmt.Sprintf("   %d staged   ", len(d.report.Pending)) + d.paint(color, status)
 	}
 	rule := d.paint(muted, strings.Repeat("─", w))
 	lines := []string{fit(header, w), rule}
@@ -447,6 +472,12 @@ func (d *desk) render() string {
 	}
 	if d.hasEvidence {
 		footer = " j/k move   / find   e evidence   a all   p pending   b boot   q quit"
+	}
+	if d.report.Storage != nil {
+		footer = " / find  s storage  a all  p pending  b boot  q quit"
+		if d.hasEvidence {
+			footer = " / find  s storage  e evidence  a all  p pending  b boot  q quit"
+		}
 	}
 	hint := " h/l source   space take   u undo   w write fragment   Ctrl+d/u help"
 	left := w / 2
@@ -481,7 +512,7 @@ func (d *desk) render() string {
 	}
 	var wrapped []string
 	for _, line := range detail {
-		wrapped = append(wrapped, strings.Split(ansi.Hardwrap(line, w-left-3, true), "\n")...)
+		wrapped = append(wrapped, strings.Split(ansi.Wrap(line, w-left-3, ""), "\n")...)
 	}
 	detailStart := min(d.offset, max(0, len(wrapped)-body))
 	start := max(0, min(d.pos-(body-1)/2, len(d.items)-(body-1)))

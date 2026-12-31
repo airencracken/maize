@@ -30,7 +30,7 @@ var version = "0.2.0"
 const usage = `maize proposes and explains Gentoo kernel configuration changes
 
 Usage:
-  maize review [--module-release RELEASE] [--evidence] [--live] [--kernel-tree PATH] [--config PATH] [--reference PATH] [--tui|--json]
+  maize review [--storage] [--initramfs FILE] [--module-release RELEASE] [--evidence] [--live] [--kernel-tree PATH] [--config PATH] [--reference PATH] [--tui|--json]
   maize boot --verify --firmware ROM (--boot-disk RAW|--boot-iso ISO) [--root-disk RAW] [--tui|--json]
   maize boot --busybox FILE --kernel-config FILE --device DEVICE --fs TYPE [--output FILE.cpio] [--tui|--json]
   maize rescue (--native BUSYBOX|--base IMAGE|--dracut RELEASE|--genkernel TREE) [--cryptsetup FILE] [--lvm FILE] [--lvm-snapshots classic|thin|both] [--btrfs FILE] [--output FILE.cpio] [--tui|--json]

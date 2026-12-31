@@ -147,6 +147,33 @@ Maize displays literal GRUB, Syslinux, Extlinux, and Boot Loader Specification
 entries. It matches versioned kernel filenames to saved releases. It cannot
 infer the active boot choice or evaluate scripts.
 
+### Check the storage path before changing kernels
+
+```sh
+maize review --storage
+maize review --storage --initramfs "/boot/initramfs-$(uname -r).cpio" --json
+maize review --root /mnt/gentoo --storage
+maize review --storage --live --kernel-tree /usr/src/linux --tui
+```
+
+Use an actual image path for your system. Follow each device number to
+its backing devices. For an encrypted logical volume, check both the
+device-mapper modules and early userspace for unlocking and activation.
+Press `s` to focus on storage options, `b` for the trace, and `v` for
+the effects of live edits. Use a trusted kernel tree for `--live`.
+
+Storage review uses the current system's mount table and sysfs. For
+another root, request `--storage` explicitly on its exact mountpoint.
+Anonymous device numbers, including some Btrfs mounts, cannot be traced.
+A missing mount never falls back to the containing filesystem.
+
+`--initramfs FILE` checks raw or whole-gzip newc archives against the
+**input configuration**. A module must match its release directory.
+This checks file presence. Verify the new image, drivers, firmware,
+dependencies, unlock method, and boot entry before switching kernels.
+JSON includes `storage.trace`, `storage.checks`, and, for affected live
+changes, `preview.storage_changes` and `preview.changes[].boot`.
+
 ### Find the option behind a driver or package
 
 ```sh

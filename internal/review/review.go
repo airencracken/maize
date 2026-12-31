@@ -16,6 +16,8 @@ import (
 )
 
 type Options struct {
+	Storage                                 bool
+	Initramfs                               string
 	ModuleRelease                           string
 	Live, Evidence                          bool
 	Root, Baseline, Config, Reference, Tree string
@@ -44,7 +46,8 @@ type Row struct {
 }
 
 type Report struct {
-	Coverage  *Coverage `json:"coverage,omitempty"`
+	Storage   *StorageReview `json:"storage,omitempty"`
+	Coverage  *Coverage      `json:"coverage,omitempty"`
 	snapshot  *snapshot
 	Modules   *ModuleReport `json:"modules,omitempty"`
 	selectors map[kernel.Symbol][]selector
@@ -278,6 +281,9 @@ func Load(ctx context.Context, o Options) (*Report, error) {
 			return nil, err
 		}
 	}
+	if err := r.trace(ctx, o); err != nil {
+		return nil, err
+	}
 	r.compare(catalog)
 	return r, ctx.Err()
 }
@@ -322,6 +328,12 @@ func (r *Report) compare(c kernel.Catalog) {
 			}
 		}
 	}
+	storage := r.Storage.evidence()
+	for k := range storage {
+		if rows[k] == nil {
+			rows[k] = &Row{Symbol: k.String(), Values: map[string]string{}}
+		}
+	}
 	for symbol, row := range rows {
 		old, next := row.Values["base"], row.Values["target"]
 		switch {
@@ -354,6 +366,7 @@ func (r *Report) compare(c kernel.Catalog) {
 			row.Running = value(r.snapshot.running, symbol)
 			row.Evidence = r.snapshot.explain(symbol, row.kind)
 		}
+		row.Evidence = append(row.Evidence, storage[symbol]...)
 		r.Rows = append(r.Rows, *row)
 	}
 	order := []string{"disabled", "modular", "missing", "changed", "new", "history", "same"}
@@ -363,6 +376,15 @@ func (r *Report) compare(c kernel.Catalog) {
 		}
 		return slices.Index(order, a.Change) - slices.Index(order, b.Change)
 	})
+}
+
+func (row Row) SupportsRoot() bool {
+	for _, e := range row.Evidence {
+		if e.Kind == "storage" {
+			return true
+		}
+	}
+	return false
 }
 
 func (row Row) Matches(query string) bool {

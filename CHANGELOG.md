@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Trace the mounted root through its storage layers with `review --storage`.
+  Inspect an initramfs for drivers and tools, and see live edits that
+  could prevent mounting root.
+
 - Search kernel options by device, driver, or package with `review --evidence`.
   Live editing flags changes to potential drivers, including indirect changes.
 

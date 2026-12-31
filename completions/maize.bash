@@ -48,7 +48,7 @@ _maize()
 			COMPREPLY=( $(compgen -W "classic thin both" -- "$cur") )
 			return
 			;;
-		--boot-disk|--boot-iso|--root-disk|--firmware|--root-xfs|--boot-xfs|--busybox|--btrfs|--lvm|--cryptsetup|--baseline|--history|--reference|--kernel-config|--native|--base|--arise|--config|--old-kconfig|--new-kconfig|--old-config|--new-config|--output)
+		--initramfs|--boot-disk|--boot-iso|--root-disk|--firmware|--root-xfs|--boot-xfs|--busybox|--btrfs|--lvm|--cryptsetup|--baseline|--history|--reference|--kernel-config|--native|--base|--arise|--config|--old-kconfig|--new-kconfig|--old-config|--new-config|--output)
 			COMPREPLY=( $(compgen -f -- "$cur") )
 			return
 			;;
@@ -72,7 +72,7 @@ _maize()
 	local common="--color --config --format --help --procfs --repository --root --snapshot-consistency --sysfs --verbose"
 	case "$command" in
 		review)
-			COMPREPLY=( $(compgen -W "--root --config --baseline --reference --history --module-release --evidence --live --set --kernel-tree --symbol --all --verbose --take --output --tui --json --format --help" -- "$cur") )
+			COMPREPLY=( $(compgen -W "--root --config --baseline --reference --history --module-release --storage --initramfs --evidence --live --set --kernel-tree --symbol --all --verbose --take --output --tui --json --format --help" -- "$cur") )
 			;;
 		boot)
 			COMPREPLY=( $(compgen -W "--verify --boot-disk --boot-iso --root-disk --firmware --timeout --tcg --expect --check --root-xfs --boot-xfs --kernel-config --busybox --device --fs --subvol --cryptsetup --lv --lvm --loader --linux --initrd --microcode --require-built-in --output --json --tui --help" -- "$cur") )

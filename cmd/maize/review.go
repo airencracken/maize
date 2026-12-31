@@ -40,6 +40,8 @@ func runReview(args []string, out, errOut io.Writer) int {
 		return nil
 	})
 	var history, takes, sets reviewArgs
+	f.BoolVar(&opts.Storage, "storage", false, "trace the exact --root mount through the current system's sysfs and focus on storage options")
+	f.StringVar(&opts.Initramfs, "initramfs", "", "inspect a raw or whole-gzip newc image for input config storage files (implies --storage)")
 	f.BoolVar(&opts.Evidence, "evidence", false, "focus on devices, loaded modules, and installed packages (requires --kernel-tree)")
 	f.BoolVar(&opts.Live, "live", false, "execute trusted --kernel-tree Kconfig to preview staged changes")
 	f.Var(&sets, "set", "stage SYMBOL=y|m|n for --live (repeatable)")
@@ -73,6 +75,7 @@ func runReview(args []string, out, errOut io.Writer) int {
 		fmt.Fprintln(errOut, "Use --evidence with --kernel-tree DIR to match drivers and package rules.")
 		return 2
 	}
+	opts.Storage = opts.Storage || opts.Initramfs != ""
 	opts.History = history
 	r, err := review.Load(context.Background(), opts)
 	if err != nil {
@@ -138,7 +141,9 @@ func runReview(args []string, out, errOut io.Writer) int {
 		var rows = []review.Row{}
 		for _, row := range r.Rows {
 			include := row.Change != "same"
-			if opts.Evidence {
+			if opts.Storage {
+				include = row.SupportsRoot()
+			} else if opts.Evidence {
 				include = len(row.Evidence) > 0
 			}
 			if r.Pending[row.Symbol] != "" || (row.Matches(*query) && (*all || *query != "" || include)) {
@@ -172,7 +177,7 @@ func writeFragment(r *review.Report, path string) error {
 }
 
 func contextLines(r *review.Report) []string {
-	var lines []string
+	lines := storageLines(r.Storage)
 	if c := r.Coverage; c != nil {
 		lines = append(lines, fmt.Sprintf("Target %s   %d installed packages", safe(c.TargetRelease), c.Installed))
 		if c.RunningConfig != "" {
@@ -248,11 +253,13 @@ func evidenceLines(row review.Row) []string {
 	}
 	for _, e := range row.Evidence {
 		label := "Possible driver"
-		if e.Kind == "package" {
+		if e.Kind == "storage" {
+			label = "Root storage"
+		} else if e.Kind == "package" {
 			label = "Package policy"
 		}
 		lines = append(lines, label+"   "+safe(e.Detail))
-		if e.Source != "" && !strings.Contains(e.Detail, e.Source) {
+		if e.Kind != "storage" && e.Source != "" && !strings.Contains(e.Detail, e.Source) {
 			lines = append(lines, "  "+safe(e.Source))
 		}
 	}
@@ -354,7 +361,7 @@ func effectLines(e review.Effect) []string {
 		}
 	}
 	if e.Boot != "" {
-		lines = append(lines, "  Early boot   "+e.Boot)
+		lines = append(lines, "  Early boot   "+safe(e.Boot))
 	}
 	for _, req := range e.Requirements {
 		label := "satisfied"
@@ -382,6 +389,9 @@ func previewLines(p *review.Preview) []string {
 	}
 	lines := []string{fmt.Sprintf("Kconfig   %s   %d effects   %d rejected", safe(p.Release), len(p.Changes), p.Rejected),
 		"Packages   " + evidence, "Early boot checks cover selected symbols only. Test the resulting image before switching.", ""}
+	if p.StorageChanges > 0 {
+		lines = append(lines, fmt.Sprintf("Check root storage before installing. Affected settings  %d", p.StorageChanges))
+	}
 	for _, e := range p.Changes {
 		lines = append(lines, effectLines(e)...)
 	}

@@ -77,6 +77,17 @@ func digest(data []byte) string { return fmt.Sprintf("%x", sha256.Sum256(data)) 
 // copyBase preserves raw newc records, including early archives, and expands
 // a whole gzip stream. Unsupported formats fail before publication.
 func copyBase(w io.Writer, filename string) (int64, error) {
+	return walkImage(w, filename, nil)
+}
+
+// InspectInitramfs visits nonempty regular files in a raw or whole-gzip
+// newc image. Do not use observations if validation subsequently fails.
+func InspectInitramfs(filename string, visit func(name string, executable bool)) error {
+	_, err := walkImage(io.Discard, filename, visit)
+	return err
+}
+
+func walkImage(w io.Writer, filename string, visit func(string, bool)) (int64, error) {
 	f, err := os.OpenFile(filename, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return 0, err
@@ -100,7 +111,7 @@ func copyBase(w io.Writer, filename string) (int64, error) {
 		input = gz
 	}
 	limit := &io.LimitedReader{R: input, N: maxBase + 1}
-	if err := scan(bufio.NewReader(io.TeeReader(limit, w))); err != nil {
+	if err := scanMembers(bufio.NewReader(io.TeeReader(limit, w)), visit); err != nil {
 		return 0, err
 	}
 	if limit.N == 0 {
@@ -109,7 +120,9 @@ func copyBase(w io.Writer, filename string) (int64, error) {
 	return maxBase + 1 - limit.N, nil
 }
 
-func scan(r *bufio.Reader) error {
+func scan(r *bufio.Reader) error { return scanMembers(r, nil) }
+
+func scanMembers(r *bufio.Reader, visit func(string, bool)) error {
 	var header [110]byte
 	var init, open bool
 	for {
@@ -159,9 +172,15 @@ func scan(r *bufio.Reader) error {
 		if !open && size != 0 {
 			return errors.New("invalid newc trailer")
 		}
-		switch path.Clean("/" + name) {
+		clean := path.Clean("/" + name)
+		if visit != nil && mode&0170000 == 0100000 && size > 0 {
+			visit(clean, mode&0111 != 0)
+		}
+		switch clean {
 		case "/arise":
-			return errors.New("base already contains /arise")
+			if visit == nil {
+				return errors.New("base already contains /arise")
+			}
 		case "/init":
 			init = mode&0170000 == 0120000 || mode&0170000 == 0100000 && mode&0111 != 0 && size > 0
 		}

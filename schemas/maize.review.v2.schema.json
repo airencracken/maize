@@ -17,6 +17,39 @@
         }
       }
     },
+    "storage": {
+      "type": "object", "additionalProperties": false, "required": ["trace", "checks"],
+      "properties": {
+        "trace": {
+          "type": "object", "additionalProperties": false, "required": ["mount", "filesystem", "device", "nodes"],
+          "properties": {
+            "mount": {"type": "string"}, "filesystem": {"type": "string"}, "device": {"type": "string"},
+            "nodes": {
+              "type": "array", "minItems": 1, "maxItems": 256,
+              "items": {
+                "type": "object", "additionalProperties": false, "required": ["device", "name", "kind", "parents"],
+                "properties": {
+                  "device": {"type": "string"}, "name": {"type": "string"}, "kind": {"type": "string"},
+                  "parents": {"$ref": "#/$defs/strings"}, "mapping": {"type": "string"},
+                  "model": {"type": "string"}, "driver": {"type": "string"}, "pci": {"type": "string"}
+                }
+              }
+            }
+          }
+        },
+        "image": {"type": "string"}, "release": {"type": "string"}, "warnings": {"$ref": "#/$defs/strings"},
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["reason"],
+            "properties": {
+              "symbol": {"$ref": "#/$defs/symbol"}, "reason": {"type": "string"},
+              "state": {"type": "string"}, "file": {"type": "string"}, "found": {"type": "string"}
+            }
+          }
+        }
+      }
+    },
     "coverage": {
       "type": "object", "additionalProperties": false,
       "required": ["target_release", "installed", "observed_drivers", "matched_drivers"],
@@ -73,7 +106,7 @@
             "items": {
               "type": "object", "required": ["kind", "detail", "source"], "additionalProperties": false,
               "properties": {
-                "kind": {"enum": ["device", "module", "package"]},
+                "kind": {"enum": ["device", "module", "package", "storage"]},
                 "detail": {"type": "string"}, "source": {"type": "string"}
               }
             }
@@ -102,6 +135,7 @@
             "error": {"type": "string"}
           }
         },
+        "storage_changes": {"type": "integer", "minimum": 0},
         "rejected": {"type": "integer", "minimum": 0},
         "changes": {"type": "array", "items": {"$ref": "#/$defs/effect"}}
       }
