@@ -2,6 +2,11 @@
 
 ## v0.2.0 (candidate)
 
+- Rehearse prepared BIOS and UEFI media with `maize boot --verify`.
+  Distinguish a guest-confirmed boot from a handoff, unlock prompt,
+  mount failure, or timeout. Flag the EXTLINUX and XFS v4 combination
+  on supported MBR images even when serial output never starts.
+
 - Check XFS root and boot volumes separately with `maize boot --check`.
   Catch missing v4 and ASCII case folding support before image creation.
   Warn about EXTLINUX lookup on v4 filesystems with file types enabled.

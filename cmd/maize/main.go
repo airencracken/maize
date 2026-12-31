@@ -31,6 +31,7 @@ const usage = `maize proposes and explains Gentoo kernel configuration changes
 
 Usage:
   maize review [--module-release RELEASE] [--live --kernel-tree PATH] [--config PATH] [--reference PATH] [--tui|--json]
+  maize boot --verify --firmware ROM (--boot-disk RAW|--boot-iso ISO) [--root-disk RAW] [--tui|--json]
   maize boot --busybox FILE --kernel-config FILE --device DEVICE --fs TYPE [--output FILE.cpio] [--tui|--json]
   maize rescue (--native BUSYBOX|--base IMAGE|--dracut RELEASE|--genkernel TREE) [--output FILE.cpio] [--tui|--json]
   maize inspect [--root /] [--config PATH] [--format text|json]

@@ -11,6 +11,9 @@ A failed unlock, activation, or mount stops boot. For an interactive root
 shell, make a separate, **private** [rescue image](../README.md#build-a-rescue-image).
 Maize does not install images or modify the bootloader, EFI variables, or disks.
 
+Use [boot rehearsals](rehearsal.md) to test prepared media through
+firmware before trying the entry on the physical machine.
+
 ## Choose the storage layers
 
 Start with trusted static executables for the target architecture and the

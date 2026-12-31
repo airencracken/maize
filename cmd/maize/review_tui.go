@@ -568,10 +568,18 @@ func (s *rescueScreen) View() tea.View {
 	v.AltScreen = true
 	return v
 }
-func imageUI(title, text string, build bool, w io.Writer) (bool, error) {
+
+func checkImageUI(w io.Writer) error {
 	f, ok := w.(*os.File)
 	if !ok || !term.IsTerminal(int(os.Stdin.Fd())) || !term.IsTerminal(int(f.Fd())) {
-		return false, errors.New("interactive rescue needs a terminal")
+		return errors.New("interactive image review needs a terminal")
+	}
+	return nil
+}
+
+func imageUI(title, text string, build bool, w io.Writer) (bool, error) {
+	if err := checkImageUI(w); err != nil {
+		return false, err
 	}
 	s := &rescueScreen{title: title, text: text, build: build}
 	_, err := tea.NewProgram(s, tea.WithOutput(w)).Run()

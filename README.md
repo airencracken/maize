@@ -215,6 +215,19 @@ maize boot --check --kernel-config ./target.config --device /dev/sda2 \
   --fs xfs --root-xfs ./root.img --loader extlinux --boot-xfs ./boot.img
 ```
 
+## Rehearse a boot
+
+Boot trusted test media under QEMU with disposable disk writes. Verify
+that the guest reaches its own health check after the Maize handoff.
+
+```sh
+maize boot --verify --firmware ./bios.bin --boot-iso ./boot.iso \
+  --root-disk ./root.raw
+```
+
+See the [guest requirements and tested loader paths](docs/rehearsal.md).
+Use `--json` or `--tui` for the same result. Add `--tcg` without KVM.
+
 ## Build a rescue image
 
 ### Standalone Maize shell

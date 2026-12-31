@@ -233,3 +233,25 @@ boundary and is covered by contract fixtures. Subprocess adapters are not.
 - Building and installation require separate explicit commands.
 - Uncertainty produces a warning or question, never a silent removal.
 - Target Kconfig tools validate every generated configuration.
+
+## Guided installation and stage4 recovery
+
+A future guided installer could own the decisions that span packages,
+storage, and boot. Start with a read-only plan for an already mounted
+target. Keep one plan for CLI text, JSON, and interactive review.
+
+- Identify the target separately from the running system. Show mount points,
+  stable disk identifiers, profiles, repositories, and selected package sets.
+- Offer a verified stage3 or an operator-provided stage4 restore. Inventory
+  the archive before extraction. Call out machine identity, credentials,
+  keys, stale device IDs, and filesystems excluded from a backup.
+- Use Arise for the package plan, Maize for kernel and initramfs checks,
+  and gentooling for shared Gentoo state. Rehearse the resulting boot
+  media on disposable storage with a real firmware path.
+- Show the exact writes and a recovery path. Revalidate the target and
+  approved plan before applying changes. Require separate consent for
+  partitioning, formatting, or replacing a working boot entry.
+
+Prove a restore to a blank VM and a failed rehearsal that leaves the target
+unchanged before adding live disk operations. Keep the installer independent
+of both tools' normal installed footprint.

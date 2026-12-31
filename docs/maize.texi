@@ -108,6 +108,24 @@ with @option{--require-built-in SYMBOL}.  No modules or firmware are added.
 Use @option{--json} or @option{--tui} to review the plan and
 @option{--output FILE} to create a new image.
 
+@subheading Rehearse a boot
+
+Boot trusted x86-64 test media in QEMU with disposable disk writes.
+Supply a SeaBIOS or combined OVMF ROM and regular files.
+
+@example
+maize boot --verify --firmware ./bios.bin --boot-iso ./boot.iso \
+  --root-disk ./root.raw --json
+@end example
+
+Use @option{--boot-disk FILE} for a raw boot disk on IDE. The optional
+VirtIO root appears as @file{/dev/vda}. Add @option{--tcg} without KVM.
+Allow 60 seconds by default or set @option{--timeout 90s}.
+Set @code{console=ttyS0,115200} in the guest. After the Maize handoff,
+guest init must print @code{ROOT-PASS} on its own line. Set
+@option{--expect TEXT} for a custom check. An unlock prompt stops the VM.
+Use @option{--tui} to review the last observed stage.
+
 @section rescue
 
 Build an independent, local root shell with trusted static executables.

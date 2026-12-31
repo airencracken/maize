@@ -101,6 +101,24 @@ Other loaders are extlinux, systemd-boot, and efi-stub.
 Use --json or --tui for review. Add --output FILE to create a new image.
 Keep a separate working boot entry. No modules or firmware are added.
 .TP
+.B boot --verify
+Rehearse trusted x86-64 test media in QEMU with temporary disk writes.
+.RS
+.nf
+maize boot --verify --firmware ./bios.bin \e
+  --boot-iso ./boot.iso --root-disk ./root.raw
+.fi
+.RE
+Use --boot-disk FILE instead of --boot-iso for a raw disk.
+Supply a SeaBIOS or combined OVMF ROM. Use regular files only.
+The boot medium uses IDE. An optional VirtIO root appears at /dev/vda.
+Use --tcg for software emulation and --timeout 90s for slower boots.
+The default timeout is 60 seconds.
+Set console=ttyS0,115200 in the test entry.
+After Maize hands off, guest init must emit ROOT-PASS on its own line.
+Use --expect TEXT to change the line, --json for maize.verify/v1,
+or --tui to review the result. A LUKS prompt stops verification.
+.TP
 .B rescue
 Preview a private rescue image with a trusted static Arise executable.
 Use

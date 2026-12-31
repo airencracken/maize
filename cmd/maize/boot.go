@@ -9,6 +9,7 @@ import (
 	"io"
 	"strings"
 
+	"github.com/airencracken/maize/internal/rehearsal"
 	"github.com/airencracken/maize/internal/rescue"
 )
 
@@ -20,6 +21,7 @@ func runBoot(args []string, out, stderr io.Writer) int {
 		fmt.Fprintln(stderr, `Preview normal boot from a single device
   maize boot --busybox ./busybox --kernel-config ./target.config --device /dev/sda2 --fs ext4
   maize boot --check --kernel-config ./target.config --device /dev/vda --fs xfs --root-xfs ./root.img
+  maize boot --verify --firmware ./bios.bin --boot-iso ./boot.iso --root-disk ./root.img
   Add --loader grub --linux /vmlinuz --initrd /boot.cpio to preview an entry.
   For LUKS use --cryptsetup FILE with the outer device. Enter the passphrase only at boot.
 
@@ -44,7 +46,9 @@ Only --output creates an image. Maize never installs the previewed entry.`)
 	f.StringVar(&o.Microcode, "microcode", "", "optional early microcode image on that filesystem")
 	f.StringVar(&o.Output, "output", "", "create a new initramfs here (default preview)")
 	f.Func("require-built-in", "require another built-in kernel option (repeatable)", func(s string) error { o.Require = append(o.Require, s); return nil })
-	js := f.Bool("json", false, "emit maize.boot/v1 JSON")
+	var vm rehearsal.Options
+	verify := verificationFlags(f, &vm)
+	js := f.Bool("json", false, "emit maize.boot/v1 or maize.verify/v1 JSON")
 	ui := f.Bool("tui", false, "review interactively")
 	if err := f.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -55,6 +59,13 @@ Only --output creates an image. Maize never installs the previewed entry.`)
 	if f.NArg() != 0 || *js && *ui {
 		fmt.Fprintln(stderr, "Try maize boot --help. Choose text, --json, or --tui.")
 		return 2
+	}
+	if err := checkMode(f, *verify); err != nil {
+		fmt.Fprintln(stderr, err)
+		return 2
+	}
+	if *verify {
+		return runVerify(vm, *js, *ui, out, stderr)
 	}
 	ctx := context.Background()
 	p, err := rescue.PrepareBoot(ctx, o)

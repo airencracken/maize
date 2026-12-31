@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/airencracken/maize/schemas/maize.verify.v1.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "boot", "firmware", "accelerator", "stage", "result", "advice", "elapsed_ms"],
+  "properties": {
+    "schema": {"const": "maize.verify/v1"},
+    "boot": {"type": "string", "minLength": 1},
+    "firmware": {"type": "string", "minLength": 1},
+    "root": {"type": "string", "minLength": 1},
+    "accelerator": {"enum": ["kvm", "tcg"]},
+    "stage": {"enum": ["startup", "loader", "kernel", "initramfs", "handoff", "guest"]},
+    "result": {"enum": ["passed", "stopped", "panic", "locked", "guest_failed", "timeout", "vm_error", "exited"]},
+    "advice": {"type": "string", "minLength": 1},
+    "loader_risk": {"const": "syslinux_xfs_v4_ftype"},
+    "elapsed_ms": {"type": "integer", "minimum": 0}
+  },
+  "if": {"properties": {"result": {"const": "passed"}}},
+  "then": {"properties": {"stage": {"const": "guest"}}},
+  "else": {"properties": {"stage": {"not": {"const": "guest"}}}}
+}

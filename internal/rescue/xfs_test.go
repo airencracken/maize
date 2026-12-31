@@ -136,3 +136,28 @@ func TestXFSProbeIdentity(t *testing.T) {
 		t.Fatal("accepted --boot-xfs without loader")
 	}
 }
+
+func TestSyslinuxDiskRisk(t *testing.T) {
+	img := make([]byte, 8192)
+	img[510], img[511] = 0x55, 0xaa
+	img[446], img[450], img[454], img[458] = 0x80, 0x83, 8, 8
+	sb := testXFSSector(4, 9)
+	sb[202] = 2
+	copy(img[4096:], sb)
+	vbr := img[4096+2048:]
+	copy(vbr[3:], "SYSLINUX")
+	vbr[510], vbr[511] = 0x55, 0xaa
+	if got := SyslinuxDiskRisk(bytes.NewReader(img)); got != "syslinux_xfs_v4_ftype" {
+		t.Fatal(got)
+	}
+	for _, off := range []int{446, 450, 454, 458, 510, 4096 + 202, 4096 + 2048 + 3, 4096 + 2048 + 510} {
+		test := bytes.Clone(img)
+		test[off] = 0
+		if got := SyslinuxDiskRisk(bytes.NewReader(test)); got != "" {
+			t.Fatalf("wrong risk offset %d", off)
+		}
+	}
+	if got := SyslinuxDiskRisk(bytes.NewReader(img[:5000])); got != "" {
+		t.Fatal(got)
+	}
+}

@@ -26,3 +26,28 @@ func TestBootCLIRejectsInvalidPlans(t *testing.T) {
 		}
 	}
 }
+
+func TestVerifyModeFlags(t *testing.T) {
+	for _, args := range []string{
+		"--verify --boot-disk boot.raw --firmware bios --output no.cpio",
+		"--check --verify --boot-iso abc --firmware bios",
+		"--verify --boot-iso abc --boot-disk def --firmware bios",
+		"--verify --boot-disk boot.raw",
+		"--verify --boot-disk abc --firmware bios --timeout 0s",
+		"--firmware bios",
+		"--verify --json --tui",
+	} {
+		var out, err bytes.Buffer
+		if rc := runBoot(strings.Fields(args), &out, &err); rc != 2 || out.Len() != 0 || err.Len() == 0 {
+			t.Fatalf("%q rc=%d out=%s err=%s", args, rc, &out, &err)
+		}
+	}
+}
+
+func TestVerifyRequiresInteractiveTerminalBeforeBoot(t *testing.T) {
+	var out, err bytes.Buffer
+	rc := runBoot([]string{"--verify", "--tui", "--boot-disk", "missing", "--firmware", "missing"}, &out, &err)
+	if rc != 1 || !strings.Contains(err.String(), "interactive") || strings.Contains(err.String(), "Booting") {
+		t.Fatal(rc, err.String())
+	}
+}

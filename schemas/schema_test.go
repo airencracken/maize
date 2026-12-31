@@ -17,6 +17,7 @@ func TestInspectSchemaIsValidAndRequiresPublicContractFields(t *testing.T) {
 		{"maize.review.v2.schema.json", []string{"schema", "sources", "boot", "warnings", "rows", "pending", "preview"}},
 		{"maize.review.v1.schema.json", []string{"schema", "sources", "boot", "warnings", "rows", "pending"}},
 		{"maize.boot.v1.schema.json", []string{"schema", "device", "filesystem", "luks", "tools", "kernel_check", "created"}},
+		{"maize.verify.v1.schema.json", []string{"schema", "boot", "firmware", "accelerator", "stage", "result", "advice", "elapsed_ms"}},
 		{"maize.rescue.v2.schema.json", []string{"schema", "binary", "arise_sha256", "busybox", "busybox_sha256", "created"}},
 		{"maize.rescue.v1.schema.json", []string{"schema", "binary", "arise_sha256", "created"}},
 		{"maize.inspect.v1.schema.json", []string{

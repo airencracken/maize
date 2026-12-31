@@ -136,6 +136,8 @@ func (p *BootPlan) inspectXFS(o BootOptions) ([]string, error) {
 	return options, nil
 }
 
+const SyslinuxXFSRisk = "syslinux_xfs_v4_ftype"
+
 func (p *BootPlan) checkLoader() {
 	x := p.BootXFS
 	switch p.Loader {
@@ -148,7 +150,7 @@ func (p *BootPlan) checkLoader() {
 		case x == nil && p.FS == "xfs":
 			msg += " If /boot is also on XFS, check it separately with --boot-xfs."
 		case x != nil && x.Version == 4 && x.FType:
-			p.LoaderRisk = "syslinux_xfs_v4_ftype"
+			p.LoaderRisk = SyslinuxXFSRisk
 			msg = "Loader risk  Syslinux 6.04-pre1 and 6.04-pre3 can read the wrong inode in small (shortform) directories on XFS v4 with ftype=1.\nTest a separate entry with a working fallback. Check for a patch in your build.\n" + msg
 		case x != nil && x.Version == 5:
 			msg += " Verify that your installed Syslinux build supports XFS v5. Test this entry before switching defaults."
@@ -163,4 +165,33 @@ func (p *BootPlan) checkLoader() {
 			p.LoaderAdvice = "Firmware must be able to read XFS before Linux starts. Prefer a FAT EFI System Partition for the kernel and images."
 		}
 	}
+}
+
+// SyslinuxDiskRisk recognizes the active Linux partition on a conventional
+// 512-byte MBR disk. Inspect the EXTLINUX volume boot record as well as
+// the XFS features. An unrelated XFS partition says nothing about the loader.
+func SyslinuxDiskRisk(disk io.ReaderAt) string {
+	var mbr, vbr [512]byte
+	if _, err := disk.ReadAt(mbr[:], 0); err != nil || endian.LittleEndian.Uint16(mbr[510:]) != 0xaa55 {
+		return ""
+	}
+	for off := 446; off < 510; off += 16 {
+		entry := mbr[off : off+16]
+		if entry[0] != 0x80 || entry[4] != 0x83 {
+			continue
+		}
+		start := int64(endian.LittleEndian.Uint32(entry[8:])) * 512
+		size := int64(endian.LittleEndian.Uint32(entry[12:])) * 512
+		if start == 0 || size < 4096 {
+			continue
+		}
+		if _, err := disk.ReadAt(vbr[:], start+2048); err != nil || string(vbr[3:11]) != "SYSLINUX" || endian.LittleEndian.Uint16(vbr[510:]) != 0xaa55 {
+			continue
+		}
+		x, err := decodeXFS(io.NewSectionReader(disk, start, size))
+		if err == nil && x.Version == 4 && x.FType {
+			return SyslinuxXFSRisk
+		}
+	}
+	return ""
 }
