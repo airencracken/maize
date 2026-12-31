@@ -152,6 +152,12 @@ No keys are included. The shell leaves all devices alone at startup.
 maize rescue --native ./busybox --arise ./arise --kernel-config ./target.config --cryptsetup ./cryptsetup --lvm ./lvm --json
 @end example
 
+Use @option{--btrfs FILE} to include static btrfs and require built-in
+Btrfs support. Check nested subvolumes separately. With @option{--lvm},
+add @option{--lvm-snapshots classic}, @option{--lvm-snapshots thin},
+or @option{--lvm-snapshots both} to check the required drivers.
+The shell creates no snapshots at boot.
+
 Preview with @command{maize rescue --dracut RELEASE} or
 @command{maize rescue --genkernel /usr/src/linux}.  Add @option{--output}
 to invoke the trusted local builder in a staging directory.  For an existing

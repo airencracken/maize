@@ -140,6 +140,13 @@ For example,
 .B maize rescue --native ./busybox --arise ./arise --kernel-config ./target.config --cryptsetup ./cryptsetup --lvm ./lvm
 checks device mapper and AES-XTS support.
 Omit either tool if unused. Maize includes no keys and activates no volumes.
+Add
+.B --btrfs FILE
+to include a static btrfs tool and check for built-in Btrfs.
+With LVM, use
+.B --lvm-snapshots classic|thin|both
+to require the corresponding snapshot drivers.
+Check nested subvolumes separately. No snapshots are created at boot.
 Other image sources include
 .BR "--base IMAGE" ,
 .BR "--dracut RELEASE" ,

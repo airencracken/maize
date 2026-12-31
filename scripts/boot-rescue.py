@@ -117,10 +117,49 @@ def close_target(run):
 def boot(args, work):
 	fixture(work)
 	cmd = qemu(args, work) if args.tcg else firecracker(args, work)
+	def repair(run):
+		device = encrypted_target(run) if args.luks_lvm else "/dev/vda"
+		run(f"mount -t ext4 -o ro {device} /mnt")
+		run("mkdir /backup && mount -t ext4 -o ro /dev/vdb /backup")
+		run("export ROOT=/mnt EPREFIX=/opt/gentoo")
+		run("/arise doctor rescue", 1)
+		if args.luks_lvm:
+			diagnosis = run("/arise --json doctor rescue", 1)
+			report = json.loads(next(line for line in diagnosis.splitlines() if line.startswith(b'{"schema":')))
+			if len(report["findings"]) != 3 or any(f["next_check"] != "arise rescue plan" for f in report["findings"]):
+				raise RuntimeError("expected three repairable paths")
+		plan = run("/arise --json rescue plan --from-root /backup")
+		proposal = json.loads(next(line for line in plan.splitlines() if line.startswith(b'{"schema":')))
+		digest = proposal.get("plan_sha256", "")
+		paths = {item["path"] for item in proposal["actions"]}
+		if not re.fullmatch("[0-9a-f]{64}", digest) or paths != {"/usr/bin/python-exec2c", "/usr/bin/python3", "/usr/bin/cat"}:
+			raise RuntimeError("unexpected Prefix repair plan")
+		run("mount -o remount,rw /mnt")
+		apply = f"/arise --approve-plan-sha256 {digest} rescue apply --from-root /backup"
+		if args.luks_lvm:
+			run("mount -o bind /mnt/opt/gentoo/usr/bin /mnt/opt/gentoo/usr/bin")
+			rejected = run(apply, 1)
+			if b"preview again" not in rejected:
+				raise RuntimeError("unexpected failure after mount change")
+			run("test ! -e /mnt/opt/gentoo/usr/bin/cat")
+			run("umount /mnt/opt/gentoo/usr/bin")
+		run(apply)
+		run("/arise doctor rescue")
+		run("test ! -e /unexpected && test $(cat /mnt/usr/bin/python3) = decoy")
+		run("cmp /mnt/opt/gentoo/usr/bin/python3 /backup/opt/gentoo/usr/bin/python-exec2c")
+		run("cmp /mnt/opt/gentoo/usr/bin/cat /backup/opt/gentoo/usr/bin/cat")
+		run("umount /backup")
+		run("umount /mnt")
+		if args.luks_lvm:
+			close_target(run)
+	run_guest(args, work, cmd, repair)
+
+
+def run_guest(args, work, cmd, exercise):
 	with subprocess.Popen(cmd, cwd=work, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as proc:
-		def until(mark):
+		def until(mark, timeout=None):
 			log = b""
-			end = time.monotonic() + (90 if args.tcg else 30)
+			end = time.monotonic() + (timeout or (90 if args.tcg else 30))
 			while not re.search(mark, log):
 				if time.monotonic() >= end or not select.select([proc.stdout], [], [], max(0, end - time.monotonic()))[0]:
 					raise RuntimeError(f"timeout waiting for {mark!r}")
@@ -130,50 +169,17 @@ def boot(args, work):
 				print(part.decode(errors="replace"), end="", flush=True)
 				log += part
 			return log
-		def run(line, expected=0):
+		def run(line, expected=0, timeout=None):
 			proc.stdin.write((line + "; echo MAIZE:$?\n").encode())
 			proc.stdin.flush()
-			log = until(rb"MAIZE:[0-9]+[\r\n]")
+			log = until(rb"MAIZE:[0-9]+[\r\n]", timeout)
 			if int(re.search(rb"MAIZE:([0-9]+)[\r\n]", log)[1]) != expected:
 				raise RuntimeError(line)
 			return log
 		try:
 			until(b"after unmounting")
 			run("/arise --version")
-			device = encrypted_target(run) if args.luks_lvm else "/dev/vda"
-			run(f"mount -t ext4 -o ro {device} /mnt")
-			run("mkdir /backup && mount -t ext4 -o ro /dev/vdb /backup")
-			run("export ROOT=/mnt EPREFIX=/opt/gentoo")
-			run("/arise doctor rescue", 1)
-			if args.luks_lvm:
-				diagnosis = run("/arise --json doctor rescue", 1)
-				report = json.loads(next(line for line in diagnosis.splitlines() if line.startswith(b'{"schema":')))
-				if len(report["findings"]) != 3 or any(f["next_check"] != "arise rescue plan" for f in report["findings"]):
-					raise RuntimeError("expected three repairable paths")
-			plan = run("/arise --json rescue plan --from-root /backup")
-			proposal = json.loads(next(line for line in plan.splitlines() if line.startswith(b'{"schema":')))
-			digest = proposal.get("plan_sha256", "")
-			paths = {item["path"] for item in proposal["actions"]}
-			if not re.fullmatch("[0-9a-f]{64}", digest) or paths != {"/usr/bin/python-exec2c", "/usr/bin/python3", "/usr/bin/cat"}:
-				raise RuntimeError("unexpected Prefix repair plan")
-			run("mount -o remount,rw /mnt")
-			apply = f"/arise --approve-plan-sha256 {digest} rescue apply --from-root /backup"
-			if args.luks_lvm:
-				run("mount -o bind /mnt/opt/gentoo/usr/bin /mnt/opt/gentoo/usr/bin")
-				rejected = run(apply, 1)
-				if b"preview again" not in rejected:
-					raise RuntimeError("unexpected failure after mount change")
-				run("test ! -e /mnt/opt/gentoo/usr/bin/cat")
-				run("umount /mnt/opt/gentoo/usr/bin")
-			run(apply)
-			run("/arise doctor rescue")
-			run("test ! -e /unexpected && test $(cat /mnt/usr/bin/python3) = decoy")
-			run("cmp /mnt/opt/gentoo/usr/bin/python3 /backup/opt/gentoo/usr/bin/python-exec2c")
-			run("cmp /mnt/opt/gentoo/usr/bin/cat /backup/opt/gentoo/usr/bin/cat")
-			run("umount /backup")
-			run("umount /mnt")
-			if args.luks_lvm:
-				close_target(run)
+			exercise(run)
 			proc.stdin.write(b"reboot -f\n")
 			proc.stdin.flush()
 			if not args.tcg:

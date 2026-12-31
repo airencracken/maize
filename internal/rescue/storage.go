@@ -6,6 +6,7 @@ import (
 	"debug/elf"
 	"errors"
 	"fmt"
+	"strings"
 )
 
 func storageRequirements(crypt, lvm bool) []string {
@@ -20,8 +21,8 @@ func storageRequirements(crypt, lvm bool) []string {
 
 // Pin the exact bytes reviewed for both normal boot and manual recovery.
 // The markers check for accidental mixups, not provenance.
-func storageTools(shell []byte, crypt, lvm string) ([]BootTool, error) {
-	if crypt == "" && lvm == "" {
+func storageTools(shell []byte, crypt, lvm, btrfs string) ([]BootTool, error) {
+	if crypt == "" && lvm == "" && btrfs == "" {
 		return nil, nil
 	}
 	arch, err := elf.NewFile(bytes.NewReader(shell))
@@ -30,7 +31,8 @@ func storageTools(shell []byte, crypt, lvm string) ([]BootTool, error) {
 	}
 	var tools []BootTool
 	for _, spec := range []struct{ name, file, marker string }{
-		{"cryptsetup", crypt, "luksOpen"}, {"lvm", lvm, "lvchange"},
+		{"cryptsetup", crypt, "luksOpen\x00"}, {"lvm", lvm, "lvchange\x00"},
+		{"btrfs", btrfs, "btrfs subvolume snapshot "},
 	} {
 		if spec.file == "" {
 			continue
@@ -46,25 +48,47 @@ func storageTools(shell []byte, crypt, lvm string) ([]BootTool, error) {
 		if arch.Class != f.Class || arch.Data != f.Data || arch.Machine != f.Machine {
 			return nil, fmt.Errorf("%s architecture differs from BusyBox", spec.name)
 		}
-		if !bytes.Contains(data, []byte(spec.marker+"\x00")) {
-			return nil, fmt.Errorf("cannot identify static %s with %s support", spec.name, spec.marker)
+		if !bytes.Contains(data, []byte(spec.marker)) {
+			return nil, fmt.Errorf("cannot identify static %s with %s support", spec.name, strings.TrimRight(spec.marker, " \x00"))
 		}
 		tools = append(tools, BootTool{Name: spec.name, Path: spec.file, Digest: digest(data), data: data})
 	}
 	return tools, nil
 }
 
+type StorageOptions struct {
+	Cryptsetup, LVM, Btrfs, LVMSnapshots string
+}
+
 // ConfigureNative adds optional storage utilities without selecting a target,
 // accepting credentials, or activating anything at startup.
-func (p *Plan) ConfigureNative(ctx context.Context, config string, extra []string, crypt, lvm string) error {
+func (p *Plan) ConfigureNative(ctx context.Context, config string, extra []string, opts StorageOptions) error {
 	if p.BusyBox == "" || p.Created || p.Kernel != nil {
 		return errors.New("configure a new native rescue image")
 	}
-	tools, err := storageTools(p.shell, crypt, lvm)
+	required := storageRequirements(opts.Cryptsetup != "", opts.LVM != "")
+	if opts.Btrfs != "" {
+		required = append(required, "BTRFS_FS")
+	}
+	if opts.LVMSnapshots != "" && opts.LVM == "" {
+		return errors.New("--lvm-snapshots requires --lvm FILE")
+	}
+	switch opts.LVMSnapshots {
+	case "":
+	case "classic":
+		required = append(required, "DM_SNAPSHOT")
+	case "thin":
+		required = append(required, "DM_THIN_PROVISIONING")
+	case "both":
+		required = append(required, "DM_SNAPSHOT", "DM_THIN_PROVISIONING")
+	default:
+		return errors.New("choose classic, thin, or both for --lvm-snapshots")
+	}
+	tools, err := storageTools(p.shell, opts.Cryptsetup, opts.LVM, opts.Btrfs)
 	if err != nil {
 		return err
 	}
-	required := append(storageRequirements(crypt != "", lvm != ""), extra...)
+	required = append(required, extra...)
 	check, err := CheckKernel(ctx, config, required)
 	if err != nil {
 		return err

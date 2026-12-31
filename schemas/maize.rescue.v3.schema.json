@@ -15,22 +15,31 @@
     "storage_tools": {
       "type": "array",
       "minItems": 1,
-      "maxItems": 2,
+      "maxItems": 3,
       "items": {
         "type": "object",
         "additionalProperties": false,
         "required": ["name", "path", "sha256"],
         "properties": {
-          "name": {"enum": ["cryptsetup", "lvm"]},
+          "name": {"enum": ["cryptsetup", "lvm", "btrfs"]},
           "path": {"type": "string", "minLength": 1},
           "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
         }
       },
       "if": {"minItems": 2},
-      "then": {"prefixItems": [
-        {"properties": {"name": {"const": "cryptsetup"}}},
-        {"properties": {"name": {"const": "lvm"}}}
-      ]}
+      "then": {
+        "oneOf": [
+          {"prefixItems": [
+            {"properties": {"name": {"const": "cryptsetup"}}},
+            {"properties": {"name": {"const": "lvm"}}},
+            {"properties": {"name": {"const": "btrfs"}}}
+          ]},
+          {"maxItems": 2, "prefixItems": [
+            {"properties": {"name": {"enum": ["cryptsetup", "lvm"]}}},
+            {"properties": {"name": {"const": "btrfs"}}}
+          ]}
+        ]
+      }
     },
     "output": {"type": "string"},
     "created": {"type": "boolean"},

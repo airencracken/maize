@@ -44,7 +44,11 @@ _maize()
 			COMPREPLY=( $(compgen -d -- "$cur") )
 			return
 			;;
-		--boot-disk|--boot-iso|--root-disk|--firmware|--root-xfs|--boot-xfs|--busybox|--lvm|--cryptsetup|--baseline|--history|--reference|--kernel-config|--native|--base|--arise|--config|--old-kconfig|--new-kconfig|--old-config|--new-config|--output)
+		--lvm-snapshots)
+			COMPREPLY=( $(compgen -W "classic thin both" -- "$cur") )
+			return
+			;;
+		--boot-disk|--boot-iso|--root-disk|--firmware|--root-xfs|--boot-xfs|--busybox|--btrfs|--lvm|--cryptsetup|--baseline|--history|--reference|--kernel-config|--native|--base|--arise|--config|--old-kconfig|--new-kconfig|--old-config|--new-config|--output)
 			COMPREPLY=( $(compgen -f -- "$cur") )
 			return
 			;;
@@ -74,7 +78,7 @@ _maize()
 			COMPREPLY=( $(compgen -W "--verify --boot-disk --boot-iso --root-disk --firmware --timeout --tcg --expect --check --root-xfs --boot-xfs --kernel-config --busybox --device --fs --subvol --cryptsetup --lv --lvm --loader --linux --initrd --microcode --require-built-in --output --json --tui --help" -- "$cur") )
 			;;
 		rescue)
-			COMPREPLY=( $(compgen -W "--native --cryptsetup --lvm --kernel-config --require-built-in --base --genkernel --dracut --arise --output --tui --json --format --help" -- "$cur") )
+			COMPREPLY=( $(compgen -W "--native --cryptsetup --btrfs --lvm --lvm-snapshots --kernel-config --require-built-in --base --genkernel --dracut --arise --output --tui --json --format --help" -- "$cur") )
 			;;
 		inspect|check)
 			COMPREPLY=( $(compgen -W "$common" -- "$cur") )

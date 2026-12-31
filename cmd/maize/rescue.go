@@ -18,6 +18,8 @@ func runRescue(args []string, out, stderr io.Writer) int {
 	native := f.String("native", "", "build a standalone local rescue shell using a trusted static BusyBox file")
 	crypt := f.String("cryptsetup", "", "include trusted static cryptsetup for manual LUKS recovery")
 	lvm := f.String("lvm", "", "include trusted static lvm for manual volume activation")
+	btrfs := f.String("btrfs", "", "include trusted static btrfs for manual subvolume recovery")
+	snapshots := f.String("lvm-snapshots", "", "require classic, thin, or both snapshot drivers with --lvm")
 	config := f.String("kernel-config", "", "check a target .config for native rescue support")
 	var required []string
 	f.Func("require-built-in", "also require SYMBOL=y in that config (repeatable)", func(s string) error { required = append(required, s); return nil })
@@ -42,7 +44,7 @@ func runRescue(args []string, out, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "Try maize rescue --help. Choose text, JSON, or --tui.")
 		return 2
 	}
-	if (*crypt != "" || *lvm != "") && (*native == "" || *config == "") {
+	if (*crypt != "" || *lvm != "" || *btrfs != "" || *snapshots != "") && (*native == "" || *config == "") {
 		fmt.Fprintln(stderr, "Rescue storage tools require --native BUSYBOX and --kernel-config FILE.")
 		return 2
 	}
@@ -56,7 +58,7 @@ func runRescue(args []string, out, stderr io.Writer) int {
 		return 1
 	}
 	if *config != "" {
-		err = p.ConfigureNative(context.Background(), *config, required, *crypt, *lvm)
+		err = p.ConfigureNative(context.Background(), *config, required, rescue.StorageOptions{Cryptsetup: *crypt, LVM: *lvm, Btrfs: *btrfs, LVMSnapshots: *snapshots})
 		if err != nil {
 			fmt.Fprintln(stderr, safe(err.Error()))
 			return 1
@@ -131,6 +133,16 @@ func rescueText(p *rescue.Plan) string {
 	fmt.Fprintln(&b, "Use /arise --help from the rescue shell. Check modules, firmware, and storage support before booting.")
 	if p.Kernel != nil {
 		fmt.Fprintf(&b, "Kernel    %s  (%d settings checked)\n", safe(p.Kernel.Path), len(p.Kernel.Required))
+		for _, symbol := range p.Kernel.Required {
+			switch symbol {
+			case "CONFIG_DM_SNAPSHOT":
+				fmt.Fprintln(&b, "  Classic LVM snapshots require CONFIG_DM_SNAPSHOT=y.")
+			case "CONFIG_DM_THIN_PROVISIONING":
+				fmt.Fprintln(&b, "  Thin LVM snapshots require CONFIG_DM_THIN_PROVISIONING=y.")
+			case "CONFIG_BTRFS_FS":
+				fmt.Fprintln(&b, "  Btrfs requires CONFIG_BTRFS_FS=y. Check nested subvolumes separately.")
+			}
+		}
 		if p.Blocked() {
 			fmt.Fprintln(&b, "Image withheld. Build these options into the kernel (=y) and check again.")
 			for _, item := range p.Kernel.Missing {

@@ -264,13 +264,19 @@ static tools below. Storage tools require the target kernel config. Maize
 checks device mapper and, for LUKS, dm-crypt and AES-XTS. Check your actual
 cipher, hardware, and filesystem separately. Review paths and hashes with
 `--tui` or `--json` ([v3 schema](schemas/maize.rescue.v3.schema.json)).
-With neither tool the native report stays at v2.
+With no storage tools the native report stays at v2.
 
 ```sh
 maize rescue --native ./busybox --arise ./arise \
   --kernel-config ./target.config --cryptsetup ./cryptsetup --lvm ./lvm \
   --require-built-in VIRTIO_BLK --require-built-in EXT4_FS --json
 ```
+
+Add `--btrfs ./btrfs` to bring a trusted static btrfs-progs executable
+and require built-in Btrfs support. For LVM snapshots, use `--lvm ./lvm`
+with `--lvm-snapshots classic`, `thin`, or `both`. These options check the
+drivers. You still choose the devices and operations by hand. See the
+[disposable snapshot rehearsal](docs/rehearsal.md#snapshot-recovery).
 
 Native mode writes a new
 uncompressed newc archive with a local **unauthenticated root shell**.

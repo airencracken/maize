@@ -168,7 +168,7 @@ func PrepareBoot(ctx context.Context, o BootOptions) (*BootPlan, error) {
 	if err := checkApplets(shell, applets...); err != nil {
 		return nil, err
 	}
-	tools, err := storageTools(shell, o.Cryptsetup, o.LVM)
+	tools, err := storageTools(shell, o.Cryptsetup, o.LVM, "")
 	if err != nil {
 		return nil, err
 	}

@@ -48,7 +48,7 @@ func (p *Plan) nativeImage(w io.Writer) error {
 	c.entry("dev/console", 0020600, nil)
 	c.entry("bin/busybox", 0100755, p.shell)
 	for _, tool := range p.StorageTools {
-		if len(tool.data) == 0 || (tool.Name != "cryptsetup" && tool.Name != "lvm") {
+		if len(tool.data) == 0 || (tool.Name != "cryptsetup" && tool.Name != "lvm" && tool.Name != "btrfs") {
 			return errors.New("invalid rescue storage payload")
 		}
 		if tool.Name == "lvm" {
@@ -75,6 +75,10 @@ export PATH=/bin:/ HOME=/root TERM=linux
 echo "Maize rescue shell. No target mounted."
 if [ -x /bin/cryptsetup ]; then
 	echo "LUKS available. Identify the device before using cryptsetup open --readonly DEVICE rescue."
+fi
+if [ -x /bin/btrfs ]; then
+	echo "Btrfs available. Inspect the top level with mount -t btrfs -o ro,nologreplay,subvolid=5 DEVICE /mnt"
+	echo "List subvolumes with btrfs subvolume list -p -u -q /mnt. Nested subvolumes need separate snapshots."
 fi
 if [ -x /bin/lvm ]; then
 	echo "LVM available. Inspect volumes with lvm lvs before activating the intended LV."

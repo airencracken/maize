@@ -109,3 +109,50 @@ The affected boot case remains a failing integration test on that build.
 A timeout on an active 512-byte-sector MBR Linux partition with the matching
 Syslinux boot record and XFS format includes `syslinux_xfs_v4_ftype` as
 a possible cause. Other partition layouts may go unrecognized.
+
+## Snapshot recovery
+
+These are lab tests for trusted, disposable x86-64 fixtures. They use
+QEMU TCG without host disks, shares, KVM, or networking. Run unprivileged.
+Keep several GiB free in the temporary directory. Supply the same QEMU
+binary in PATH and as `--vmm`. Use a kernel with VirtIO PCI and block,
+serial console, ext4, Btrfs, device mapper, and both snapshot drivers
+built in. Use a static BusyBox with tar, mount, cmp, grep, and dd.
+
+```sh
+bin/maize rescue --native ./busybox --arise ./arise --kernel-config ./target.config \
+  --btrfs ./btrfs --lvm ./lvm --lvm-snapshots both \
+  --require-built-in EXT4_FS --require-built-in VIRTIO_BLK --output ./snapshots.cpio
+lab=(python3 -B scripts/boot-snapshots.py --kernel ./bzImage --bios ./bios.bin
+     --image ./snapshots.cpio --vmm "$(command -v qemu-system-x86_64)")
+"${lab[@]}" lvm
+"${lab[@]}" thin
+```
+
+Each LVM test creates a volume inside the guest, snapshots it, changes
+the original, verifies the old bytes through a read-only mount, and
+deactivates the group. Neither performs a merge.
+
+For Btrfs, start with a verified merged-usr OpenRC stage3 with SysV init,
+Python 3, coreutils, and an empty home directory. Use Python 3.11 or later,
+a local build of gentooling's Stageplan example, a static Arise with
+`rescue tools`, mkfs.btrfs, GRUB BIOS tools, SeaBIOS, and xorriso.
+
+```sh
+python3 scripts/stage-fixture.py stage3.tar.xz --sha512 "$stage3_sha512" stage4.tar
+# Set fixture_sha512 to the digest printed by that successful build.
+"${lab[@]}" btrfs --archive stage4.tar --sha512 "$fixture_sha512" \
+  --stageplan ./stageplan --maize ./bin/maize --busybox ./busybox \
+  --config ./target.config --mkfs-btrfs "$(command -v mkfs.btrfs)"
+```
+
+The generator changes hostname, world, and inittab in a new archive.
+**Use this fixture only for the test.** The guest unpacks a verified
+copy, snapshots the root and nested home separately, and loses a copy of
+`cat`. Arise previews a single-file repair from the read-only root
+snapshot. The harness checks the path, approves that digest, compares
+the bytes, and snapshots the repaired tree. GRUB boots this trial via
+a separate ISO. SysV init checks the marker, hostname, world, coreutils
+record, and Python interpreter before it emits `ROOT-PASS`. This is a
+userspace smoke test. It does not start the full OpenRC service set,
+preserve all backup metadata, or install a loader on the root disk.
