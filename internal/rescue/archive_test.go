@@ -71,6 +71,22 @@ func TestBuildAndBackendStaging(t *testing.T) {
 	if _, err := PrepareImage("", "", "", binary, binary, ""); err == nil {
 		t.Fatal("accepted a static Go program as BusyBox")
 	}
+	// Model the BusyBox applet table without running the fixture. The init
+	// loop needs sleep even when the interactive shell fails immediately.
+	stub, err := os.ReadFile(binary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stub = bytes.ReplaceAll(stub, []byte("\x00sleep\x00"), []byte("\x00other\x00"))
+	stub = append(stub, "BusyBox v1.0\x00sh\x00mount\x00"...)
+	shell := write(t, filepath.Join(dir, "busybox"), stub)
+	if _, err := PrepareImage("", "", "", shell, binary, ""); err == nil || !strings.Contains(err.Error(), "sleep") {
+		t.Fatalf("missing sleep applet: %v", err)
+	}
+	write(t, shell, append(stub, "sleep\x00"...))
+	if _, err := PrepareImage("", "", "", shell, binary, ""); err != nil {
+		t.Fatal(err)
+	}
 	base := testBase()
 	var compressed bytes.Buffer
 	gz := gzip.NewWriter(&compressed)

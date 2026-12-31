@@ -25,8 +25,13 @@ func busyBox(name string, arise []byte) ([]byte, error) {
 	if a.Machine != b.Machine || a.Class != b.Class || a.Data != b.Data {
 		return nil, errors.New("architecture differs from Arise")
 	}
-	if !bytes.Contains(data, []byte("BusyBox v")) || !bytes.Contains(data, []byte("\x00sh\x00")) || !bytes.Contains(data, []byte("\x00mount\x00")) {
-		return nil, errors.New("expected a static BusyBox with sh and mount")
+	if !bytes.Contains(data, []byte("BusyBox v")) {
+		return nil, errors.New("expected a static BusyBox executable")
+	}
+	for _, applet := range []string{"sh", "mount", "sleep"} {
+		if !bytes.Contains(data, []byte("\x00"+applet+"\x00")) {
+			return nil, errors.New("could not find required BusyBox applet " + applet)
+		}
 	}
 	return data, nil
 }
