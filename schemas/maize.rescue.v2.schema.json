@@ -15,6 +15,16 @@
     "output": {"type": "string"},
     "created": {"type": "boolean"},
     "image_bytes": {"type": "integer", "minimum": 1},
+    "kernel_check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "required", "missing"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "required": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+        "missing": {"type": "array", "items": {"type": "string"}}
+      }
+    },
     "kernel_fragment": {"type": "string"}
   }
 }

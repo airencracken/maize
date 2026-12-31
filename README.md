@@ -206,7 +206,23 @@ maize rescue --native ./busybox --arise ./arise --json
 maize rescue --native ./busybox --arise ./arise --tui --output ./rescue.cpio
 ```
 
-Omit `--tui` to create the same image directly. Native mode writes a new
+Omit `--tui` to create the same image directly. To check a target kernel,
+supply its generated config explicitly. Add a requirement for each driver
+needed before the disk can be mounted. For example, for an ext4 VirtIO disk:
+
+```sh
+maize rescue --native ./busybox --arise ./arise \
+  --kernel-config ./target.config --require-built-in VIRTIO_BLK \
+  --require-built-in EXT4_FS --output ./rescue.cpio
+```
+
+Maize checks the basic initramfs, executable, device, virtual filesystem,
+and console settings plus your list. A module, disabled option, or absent
+symbol blocks creation and returns status 1. Check `kernel_check.missing`
+in JSON. Without `--kernel-config`, no kernel is checked. This cannot
+discover the complete driver chain or prove the kernel will boot.
+
+Native mode writes a new
 uncompressed newc archive with a local **unauthenticated root shell**.
 Anyone with console access can operate it. Use a private, temporary boot
 entry. It does not run dracut, genkernel, or package hooks. It mounts kernel

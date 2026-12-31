@@ -15,17 +15,18 @@ import (
 )
 
 type Plan struct {
-	Schema        string   `json:"schema"`
-	Binary        string   `json:"binary"`
-	Digest        string   `json:"arise_sha256"`
-	Base          string   `json:"base,omitempty"`
-	Command       []string `json:"command,omitempty"`
-	Output        string   `json:"output,omitempty"`
-	Bytes         int64    `json:"image_bytes,omitempty"`
-	Created       bool     `json:"created"`
-	Embed         string   `json:"kernel_fragment,omitempty"`
-	BusyBox       string   `json:"busybox,omitempty"`
-	BusyBoxDigest string   `json:"busybox_sha256,omitempty"`
+	Kernel        *KernelCheck `json:"kernel_check,omitempty"`
+	Schema        string       `json:"schema"`
+	Binary        string       `json:"binary"`
+	Digest        string       `json:"arise_sha256"`
+	Base          string       `json:"base,omitempty"`
+	Command       []string     `json:"command,omitempty"`
+	Output        string       `json:"output,omitempty"`
+	Bytes         int64        `json:"image_bytes,omitempty"`
+	Created       bool         `json:"created"`
+	Embed         string       `json:"kernel_fragment,omitempty"`
+	BusyBox       string       `json:"busybox,omitempty"`
+	BusyBoxDigest string       `json:"busybox_sha256,omitempty"`
 	shell         []byte
 	payload       []byte
 }
@@ -93,6 +94,9 @@ func PrepareImage(base, dracut, genkernel, native, arise, output string) (*Plan,
 }
 
 func (p *Plan) Build(ctx context.Context, logs io.Writer) error {
+	if p.Blocked() {
+		return errors.New("required kernel options must be built in")
+	}
 	if p.Output == "" {
 		return errors.New("supply an output path")
 	}

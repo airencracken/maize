@@ -68,6 +68,9 @@ func TestBuildAndBackendStaging(t *testing.T) {
 	if b, err := cmd.CombinedOutput(); err != nil {
 		t.Fatal(err, string(b))
 	}
+	if _, err := PrepareImage("", "", "", binary, binary, ""); err == nil {
+		t.Fatal("accepted a static Go program as BusyBox")
+	}
 	base := testBase()
 	var compressed bytes.Buffer
 	gz := gzip.NewWriter(&compressed)
@@ -174,8 +177,5 @@ func TestNativeImage(t *testing.T) {
 	}
 	if _, err := busyBox(write(t, filepath.Join(dir, "invalid"), bin[:128]), bin); err == nil {
 		t.Fatal("accepted invalid busybox")
-	}
-	if _, err := busyBox("/bin/sh", bin); err == nil {
-		t.Fatal("accepted host shell as static BusyBox")
 	}
 }

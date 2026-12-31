@@ -80,7 +80,7 @@
 				<h3>Prepare a fallback</h3>
 				<div><p>Build a standalone shell with static BusyBox and <a href="https://github.com/airencracken/arise">Arise</a>. Check both inputs first. Add <code>--output rescue.cpio</code> to write the image.</p>
 				<pre><code>bin/maize rescue --native ./busybox --arise ./arise</code></pre>
-				<p>Keep it private. The local console gets root. Build storage and filesystem drivers into the kernel, and keep a working boot entry.</p></div>
+				<p>Keep it private. The local console gets root. Check your disk and filesystem drivers with <code>--kernel-config FILE</code> and one <code>--require-built-in SYMBOL</code> per driver. Keep a working boot entry.</p></div>
 			</article>
 			<article>
 				<h3>Try a broken Prefix</h3>

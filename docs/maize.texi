@@ -88,6 +88,11 @@ maize rescue --native ./busybox --arise ./arise --json
 maize rescue --native ./busybox --arise ./arise --output rescue.cpio
 @end example
 
+For native images, supply @option{--kernel-config FILE} to check basic
+kernel requirements. Repeat @option{--require-built-in SYMBOL} for your
+disk and filesystem drivers. Missing or modular requirements prevent
+image creation. Without a config Maize skips these checks.
+
 Preview with @command{maize rescue --dracut RELEASE} or
 @command{maize rescue --genkernel /usr/src/linux}.  Add @option{--output}
 to invoke the trusted local builder in a staging directory.  For an existing

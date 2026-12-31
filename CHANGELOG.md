@@ -6,6 +6,7 @@
   and Arise binaries with `maize rescue --native`. Preview both digests, use
   the terminal confirmation screen, or inspect `maize.rescue/v2` JSON.
   Existing image sources keep their v1 report.
+- Check a target kernel config and required built-in drivers before creation.
 - Rehearse mounted Prefix recovery in an isolated Firecracker guest.
 
 - Compare boot configs and historical settings in the terminal, CLI, or JSON.

@@ -36,7 +36,7 @@ _maize()
 			COMPREPLY=( $(compgen -d -- "$cur") )
 			return
 			;;
-		--baseline|--history|--reference|--native|--base|--arise|--config|--old-kconfig|--new-kconfig|--old-config|--new-config|--output)
+		--baseline|--history|--reference|--kernel-config|--native|--base|--arise|--config|--old-kconfig|--new-kconfig|--old-config|--new-config|--output)
 			COMPREPLY=( $(compgen -f -- "$cur") )
 			return
 			;;
@@ -63,7 +63,7 @@ _maize()
 			COMPREPLY=( $(compgen -W "--root --config --baseline --reference --history --module-release --live --set --kernel-tree --symbol --all --verbose --take --output --tui --json --format --help" -- "$cur") )
 			;;
 		rescue)
-			COMPREPLY=( $(compgen -W "--native --base --genkernel --dracut --arise --output --tui --json --format --help" -- "$cur") )
+			COMPREPLY=( $(compgen -W "--native --kernel-config --require-built-in --base --genkernel --dracut --arise --output --tui --json --format --help" -- "$cur") )
 			;;
 		inspect|check)
 			COMPREPLY=( $(compgen -W "$common" -- "$cur") )

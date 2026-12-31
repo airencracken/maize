@@ -69,6 +69,11 @@ Use
 to build a standalone local root shell from two trusted static executables.
 Anyone with console access gets root. The kernel must have built-in drivers.
 The shell mounts no target disks. Keep a separate normal boot entry.
+For native images, add
+.B --kernel-config FILE
+to check basic kernel requirements. Repeat
+.B --require-built-in SYMBOL
+for necessary drivers. Missing or modular settings block creation.
 Other image sources include
 .BR "--base IMAGE" ,
 .BR "--dracut RELEASE" ,

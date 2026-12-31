@@ -16,6 +16,9 @@ func runRescue(args []string, out, stderr io.Writer) int {
 	f := flag.NewFlagSet("maize rescue", flag.ContinueOnError)
 	f.SetOutput(stderr)
 	native := f.String("native", "", "build a standalone local rescue shell using a trusted static BusyBox file")
+	config := f.String("kernel-config", "", "check a target .config for native rescue support")
+	var required []string
+	f.Func("require-built-in", "also require SYMBOL=y in that config (repeatable)", func(s string) error { required = append(required, s); return nil })
 	base := f.String("base", "", "existing raw newc or gzip initramfs")
 	dracut := f.String("dracut", "", "ask dracut to build a staged base for RELEASE")
 	genkernel := f.String("genkernel", "", "ask genkernel to build a staged base for absolute TREE")
@@ -37,22 +40,36 @@ func runRescue(args []string, out, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "Try maize rescue --help. Choose text, JSON, or --tui.")
 		return 2
 	}
+	if (*config != "" && *native == "") || (len(required) > 0 && *config == "") {
+		fmt.Fprintln(stderr, "Use --native with --kernel-config FILE before requiring drivers.")
+		return 2
+	}
 	p, err := rescue.PrepareImage(*base, *dracut, *genkernel, *native, *arise, *output)
 	if err != nil {
 		fmt.Fprintln(stderr, safe(err.Error()))
 		return 1
 	}
-	if *ui {
-		ok, err := rescueUI(rescueText(p), *output != "", out)
+	if *config != "" {
+		p.Kernel, err = rescue.CheckKernel(context.Background(), *config, required)
 		if err != nil {
 			fmt.Fprintln(stderr, safe(err.Error()))
+			return 1
+		}
+	}
+	if *ui {
+		ok, err := rescueUI(rescueText(p), *output != "" && !p.Blocked(), out)
+		if err != nil {
+			fmt.Fprintln(stderr, safe(err.Error()))
+			return 1
+		}
+		if p.Blocked() {
 			return 1
 		}
 		if !ok {
 			return 0
 		}
 	}
-	if p.Output != "" {
+	if p.Output != "" && !p.Blocked() {
 		if err = p.Build(context.Background(), stderr); err != nil {
 			fmt.Fprintln(stderr, safe(err.Error()))
 			return 1
@@ -67,6 +84,9 @@ func runRescue(args []string, out, stderr io.Writer) int {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
+	if p.Blocked() {
+		return 1
+	}
 	return 0
 }
 
@@ -77,8 +97,8 @@ func rescueText(p *rescue.Plan) string {
 	} else {
 		fmt.Fprintln(&b, "Rescue initramfs preview")
 		if p.Output != "" {
-			fmt.Fprintln(&b, "New file  "+safe(p.Output))
-		} else {
+			fmt.Fprintln(&b, "Requested file  "+safe(p.Output))
+		} else if !p.Blocked() {
 			fmt.Fprintln(&b, "Use --output FILE.cpio to build.")
 		}
 	}
@@ -97,7 +117,16 @@ func rescueText(p *rescue.Plan) string {
 	fmt.Fprintln(&b, "Payload   "+safe(p.Binary)+" as /arise")
 	fmt.Fprintln(&b, "SHA256    "+p.Digest)
 	fmt.Fprintln(&b, "Use /arise --help from the rescue shell. Check modules, firmware, and storage support before booting.")
-	if p.Embed != "" {
+	if p.Kernel != nil {
+		fmt.Fprintf(&b, "Kernel    %s  (%d settings checked)\n", safe(p.Kernel.Path), len(p.Kernel.Required))
+		if p.Blocked() {
+			fmt.Fprintln(&b, "Image withheld. Build these options into the kernel (=y) and check again.")
+			for _, item := range p.Kernel.Missing {
+				fmt.Fprintf(&b, "  %s\n", item)
+			}
+		}
+	}
+	if p.Embed != "" && !p.Blocked() {
 		fmt.Fprintln(&b, "\nOptional settings for a future kernel build (unvalidated)")
 		fmt.Fprint(&b, p.Embed)
 	}
