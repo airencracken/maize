@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.2.0 (candidate)
+## v0.2.0
 
 - Include a static Btrfs tool and check built-in classic and thin LVM
   snapshot drivers with [native rescue](README.md). The [snapshot rehearsal](docs/rehearsal.md#snapshot-recovery)
@@ -30,7 +30,7 @@
   Mounted targets ignore the host's firmware variables.
 - Build a standalone rescue initramfs directly from trusted static BusyBox
   and Arise binaries with `maize rescue --native`. Preview both digests, use
-  the terminal confirmation screen, or inspect `maize.rescue/v2` JSON.
+  the terminal confirmation screen, or inspect `maize.rescue/v3` JSON.
   Existing image sources keep their v1 report.
 - Check a target kernel config and required built-in drivers before creation.
 - Rehearse mounted Prefix recovery in an isolated Firecracker guest.
