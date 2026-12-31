@@ -1,9 +1,7 @@
 package rescue
 
 import (
-	"bytes"
 	"context"
-	"debug/elf"
 	"errors"
 	"fmt"
 	"io"
@@ -141,12 +139,7 @@ func PrepareBoot(ctx context.Context, o BootOptions) (*BootPlan, error) {
 	case strings.HasPrefix(o.Device, "/dev/xvd"):
 		required = append(required, "XEN_BLKDEV_FRONTEND")
 	}
-	if p.Encrypted || p.LV != "" {
-		required = append(required, "BLK_DEV_DM")
-	}
-	if p.Encrypted {
-		required = append(required, "DM_CRYPT", "CRYPTO_AES", "CRYPTO_XTS")
-	}
+	required = append(required, storageRequirements(p.Encrypted, p.LV != "")...)
 	if o.Loader == "efi-stub" || o.Loader == "systemd-boot" {
 		required = append(required, "EFI_STUB")
 	}
@@ -168,37 +161,18 @@ func PrepareBoot(ctx context.Context, o BootOptions) (*BootPlan, error) {
 	if deviceUUID.MatchString(o.Device) {
 		applets = append(applets, "findfs")
 	}
-	var arch *elf.File
-	for _, spec := range []struct {
-		name, file string
-		names      []string
-	}{
-		{"busybox", o.BusyBox, applets}, {"cryptsetup", o.Cryptsetup, []string{"luksOpen"}}, {"lvm", o.LVM, []string{"lvchange"}},
-	} {
-		if spec.file == "" {
-			continue
-		}
-		data, err := staticELF(spec.file)
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", spec.name, err)
-		}
-		f, err := elf.NewFile(bytes.NewReader(data))
-		if err != nil {
-			return nil, err
-		}
-		if arch != nil && (arch.Class != f.Class || arch.Data != f.Data || arch.Machine != f.Machine) {
-			return nil, fmt.Errorf("%s architecture differs from BusyBox", spec.name)
-		}
-		arch = f
-		if spec.name == "busybox" {
-			if err := checkApplets(data, spec.names...); err != nil {
-				return nil, err
-			}
-		} else if !bytes.Contains(data, []byte(spec.names[0]+"\x00")) {
-			return nil, fmt.Errorf("cannot identify static %s with %s support", spec.name, spec.names[0])
-		}
-		p.Tools = append(p.Tools, BootTool{Name: spec.name, Path: spec.file, Digest: digest(data), data: data})
+	shell, err := staticELF(o.BusyBox)
+	if err != nil {
+		return nil, fmt.Errorf("busybox: %w", err)
 	}
+	if err := checkApplets(shell, applets...); err != nil {
+		return nil, err
+	}
+	tools, err := storageTools(shell, o.Cryptsetup, o.LVM)
+	if err != nil {
+		return nil, err
+	}
+	p.Tools = append([]BootTool{{Name: "busybox", Path: o.BusyBox, Digest: digest(shell), data: shell}}, tools...)
 	return p, nil
 }
 

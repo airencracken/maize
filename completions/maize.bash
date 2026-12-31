@@ -74,7 +74,7 @@ _maize()
 			COMPREPLY=( $(compgen -W "--verify --boot-disk --boot-iso --root-disk --firmware --timeout --tcg --expect --check --root-xfs --boot-xfs --kernel-config --busybox --device --fs --subvol --cryptsetup --lv --lvm --loader --linux --initrd --microcode --require-built-in --output --json --tui --help" -- "$cur") )
 			;;
 		rescue)
-			COMPREPLY=( $(compgen -W "--native --kernel-config --require-built-in --base --genkernel --dracut --arise --output --tui --json --format --help" -- "$cur") )
+			COMPREPLY=( $(compgen -W "--native --cryptsetup --lvm --kernel-config --require-built-in --base --genkernel --dracut --arise --output --tui --json --format --help" -- "$cur") )
 			;;
 		inspect|check)
 			COMPREPLY=( $(compgen -W "$common" -- "$cur") )

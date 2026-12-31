@@ -16,6 +16,8 @@ func runRescue(args []string, out, stderr io.Writer) int {
 	f := flag.NewFlagSet("maize rescue", flag.ContinueOnError)
 	f.SetOutput(stderr)
 	native := f.String("native", "", "build a standalone local rescue shell using a trusted static BusyBox file")
+	crypt := f.String("cryptsetup", "", "include trusted static cryptsetup for manual LUKS recovery")
+	lvm := f.String("lvm", "", "include trusted static lvm for manual volume activation")
 	config := f.String("kernel-config", "", "check a target .config for native rescue support")
 	var required []string
 	f.Func("require-built-in", "also require SYMBOL=y in that config (repeatable)", func(s string) error { required = append(required, s); return nil })
@@ -25,7 +27,7 @@ func runRescue(args []string, out, stderr io.Writer) int {
 	arise := f.String("arise", "/usr/bin/arise", "trusted static Arise executable")
 	output := f.String("output", "", "create a new private .cpio file (default preview only)")
 	format := f.String("format", "text", "text or json")
-	js := f.Bool("json", false, "emit JSON (v2 for native images)")
+	js := f.Bool("json", false, "emit JSON (v2 for native images, v3 with storage tools)")
 	ui := f.Bool("tui", false, "review and confirm interactively")
 	if err := f.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -40,6 +42,10 @@ func runRescue(args []string, out, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "Try maize rescue --help. Choose text, JSON, or --tui.")
 		return 2
 	}
+	if (*crypt != "" || *lvm != "") && (*native == "" || *config == "") {
+		fmt.Fprintln(stderr, "Rescue storage tools require --native BUSYBOX and --kernel-config FILE.")
+		return 2
+	}
 	if (*config != "" && *native == "") || (len(required) > 0 && *config == "") {
 		fmt.Fprintln(stderr, "Use --native with --kernel-config FILE before requiring drivers.")
 		return 2
@@ -50,7 +56,7 @@ func runRescue(args []string, out, stderr io.Writer) int {
 		return 1
 	}
 	if *config != "" {
-		p.Kernel, err = rescue.CheckKernel(context.Background(), *config, required)
+		err = p.ConfigureNative(context.Background(), *config, required, *crypt, *lvm)
 		if err != nil {
 			fmt.Fprintln(stderr, safe(err.Error()))
 			return 1
@@ -106,6 +112,12 @@ func rescueText(p *rescue.Plan) string {
 		fmt.Fprintln(&b, "Builder   Maize local rescue shell")
 		fmt.Fprintln(&b, "BusyBox   "+safe(p.BusyBox))
 		fmt.Fprintln(&b, "SHA256    "+p.BusyBoxDigest)
+		for _, tool := range p.StorageTools {
+			fmt.Fprintf(&b, "Storage   %s as /bin/%s\nSHA256    %s\n", safe(tool.Path), tool.Name, tool.Digest)
+		}
+		if len(p.StorageTools) != 0 {
+			fmt.Fprintln(&b, "Unlock and activate volumes manually. No passphrase or key file is included.")
+		}
 		fmt.Fprintln(&b, "Anyone at the console gets a root shell. No disks are mounted automatically.")
 		fmt.Fprintln(&b, "Use a kernel with built-in storage and filesystem drivers. No modules or firmware are included.")
 	} else if p.Base != "" {

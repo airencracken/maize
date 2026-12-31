@@ -143,6 +143,15 @@ kernel requirements. Repeat @option{--require-built-in SYMBOL} for your
 disk and filesystem drivers. Missing or modular requirements prevent
 image creation. Without a config Maize skips these checks.
 
+For manual LUKS or LVM recovery, supply either or both trusted static
+tools with @option{--native} and @option{--kernel-config}. This adds
+device mapper checks and, for LUKS, checks for dm-crypt and AES-XTS.
+No keys are included. The shell leaves all devices alone at startup.
+
+@example
+maize rescue --native ./busybox --arise ./arise --kernel-config ./target.config --cryptsetup ./cryptsetup --lvm ./lvm --json
+@end example
+
 Preview with @command{maize rescue --dracut RELEASE} or
 @command{maize rescue --genkernel /usr/src/linux}.  Add @option{--output}
 to invoke the trusted local builder in a staging directory.  For an existing

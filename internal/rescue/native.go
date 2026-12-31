@@ -47,6 +47,18 @@ func (p *Plan) nativeImage(w io.Writer) error {
 	}
 	c.entry("dev/console", 0020600, nil)
 	c.entry("bin/busybox", 0100755, p.shell)
+	for _, tool := range p.StorageTools {
+		if len(tool.data) == 0 || (tool.Name != "cryptsetup" && tool.Name != "lvm") {
+			return errors.New("invalid rescue storage payload")
+		}
+		if tool.Name == "lvm" {
+			// No udev daemon is running. Have LVM create its own nodes
+			// instead of waiting for events that will never arrive.
+			c.entry("etc/lvm", 0040755, nil)
+			c.entry("etc/lvm/lvm.conf", 0100644, []byte("activation { udev_sync = 0 udev_rules = 0 }\n"))
+		}
+		c.entry("bin/"+tool.Name, 0100755, tool.data)
+	}
 	c.entry("init", 0100755, []byte(initScript))
 	c.entry("arise", 0100755, p.payload)
 	return c.finish()
@@ -61,6 +73,12 @@ export PATH=/bin:/ HOME=/root TERM=linux
 /bin/busybox mount -t sysfs sysfs /sys || echo "Cannot mount sysfs."
 /bin/busybox --install -s /bin || echo "Call applets with /bin/busybox."
 echo "Maize rescue shell. No target mounted."
+if [ -x /bin/cryptsetup ]; then
+	echo "LUKS available. Identify the device before using cryptsetup open --readonly DEVICE rescue."
+fi
+if [ -x /bin/lvm ]; then
+	echo "LVM available. Inspect volumes with lvm lvs before activating the intended LV."
+fi
 echo "Inspect /proc/partitions, mount the intended system read-only at /mnt, then run"
 echo "  ROOT=/mnt /arise doctor rescue"
 echo "For Gentoo Prefix also set EPREFIX to its path inside /mnt."

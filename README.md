@@ -259,12 +259,25 @@ symbol blocks creation and returns status 1. Check `kernel_check.missing`
 in JSON. Without `--kernel-config`, no kernel is checked. This cannot
 discover the complete driver chain or prove the kernel will boot.
 
+For manual recovery on encrypted disks, add either or both of the trusted
+static tools below. Storage tools require the target kernel config. Maize
+checks device mapper and, for LUKS, dm-crypt and AES-XTS. Check your actual
+cipher, hardware, and filesystem separately. Review paths and hashes with
+`--tui` or `--json` ([v3 schema](schemas/maize.rescue.v3.schema.json)).
+With neither tool the native report stays at v2.
+
+```sh
+maize rescue --native ./busybox --arise ./arise \
+  --kernel-config ./target.config --cryptsetup ./cryptsetup --lvm ./lvm \
+  --require-built-in VIRTIO_BLK --require-built-in EXT4_FS --json
+```
+
 Native mode writes a new
 uncompressed newc archive with a local **unauthenticated root shell**.
 Anyone with console access can operate it. Use a private, temporary boot
 entry. It does not run dracut, genkernel, or package hooks. It mounts kernel
 filesystems only and leaves your disks alone. No network service, modules,
-firmware, automatic disk discovery, unlocking, or switch to a real root is
+firmware, automatic disk discovery, automatic unlocking, or switch to a real root is
 included. Keep a separate working normal boot entry.
 
 After booting, inspect `/proc/partitions`. For a known ext4 device containing
@@ -279,6 +292,34 @@ ROOT=/mnt EPREFIX=/opt/gentoo /arise doctor rescue
 Use a cleanly unmounted filesystem. Skipping ext4 journal replay may show
 stale data after a crash. Do not repair from an inconsistent view.
 
+### Inspect LVM inside LUKS2
+
+Here `/dev/vda` is the encrypted test disk and `vg/root` is its ext4
+logical volume. Check the devices first and substitute your own names.
+Run each step separately and stop if it fails. Keep the key at the console.
+The image includes an LVM configuration for operation without udev.
+
+```sh
+cat /proc/partitions
+cryptsetup open --readonly /dev/vda rescue
+lvm lvs
+lvm lvchange -ay vg/root
+mount -t ext4 -o ro,noload /dev/mapper/vg-root /mnt
+ROOT=/mnt EPREFIX=/opt/gentoo /arise doctor rescue
+```
+
+When finished, release the layers in reverse order. Only deactivate volumes
+you activated yourself. If you later reopen the disk writable for a repair,
+inspect the target again and generate a fresh plan before approving it.
+
+```sh
+umount /mnt
+lvm lvchange -an vg/root
+cryptsetup close rescue
+```
+
+### Rehearse a Prefix repair
+
 To repeat the offline boot test on Linux with KVM, Bubblewrap, Firecracker,
 mke2fs, and a compatible guest kernel, run the following as an ordinary user.
 The test attaches two disposable ext4 images, restores missing Prefix
@@ -287,6 +328,20 @@ BusyBox with cmp, cat, test, mkdir, umount, and reboot.
 
 ```sh
 python3 scripts/boot-rescue.py ./firecracker ./vmlinux ./rescue.cpio
+```
+
+Without KVM, use a QEMU x86-64 build with seccomp, a bzImage with built-in
+VirtIO PCI and block drivers, and the matching rescue image. Add
+`--luks-lvm` to test the storage-enabled image with static cryptsetup, LVM,
+and the BusyBox dd applet. The encrypted test formats a new disposable
+guest disk, rejects a wrong key, checks a read-only mapping, and reopens
+the disk for a repair. It also verifies that Arise rejects an approval after
+a bind mount changes the destination. Use a kernel with mount ID support
+and the matching Arise 0.1.12 candidate. No live disks are attached.
+
+```sh
+python3 scripts/boot-rescue.py --tcg --luks-lvm \
+  /usr/bin/qemu-system-x86_64 ./bzImage ./rescue.cpio
 ```
 
 ### Extend an existing image or invoke a local builder

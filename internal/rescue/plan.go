@@ -27,6 +27,7 @@ type Plan struct {
 	Embed         string       `json:"kernel_fragment,omitempty"`
 	BusyBox       string       `json:"busybox,omitempty"`
 	BusyBoxDigest string       `json:"busybox_sha256,omitempty"`
+	StorageTools  []BootTool   `json:"storage_tools,omitempty"`
 	shell         []byte
 	payload       []byte
 }

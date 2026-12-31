@@ -131,6 +131,15 @@ For native images, add
 to check basic kernel requirements. Repeat
 .B --require-built-in SYMBOL
 for necessary drivers. Missing or modular settings block creation.
+With
+.B --native
+and
+.BR "--kernel-config FILE" ,
+add trusted static tools for manual volume recovery.
+For example,
+.B maize rescue --native ./busybox --arise ./arise --kernel-config ./target.config --cryptsetup ./cryptsetup --lvm ./lvm
+checks device mapper and AES-XTS support.
+Omit either tool if unused. Maize includes no keys and activates no volumes.
 Other image sources include
 .BR "--base IMAGE" ,
 .BR "--dracut RELEASE" ,

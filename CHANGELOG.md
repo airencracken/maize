@@ -2,6 +2,10 @@
 
 ## v0.2.0 (candidate)
 
+- Include static cryptsetup and LVM tools in a native rescue image on
+  request. Review the exact inputs and built-in driver checks in text,
+  the terminal UI, or `maize.rescue/v3` JSON. Unlocking remains manual.
+
 - Rehearse prepared BIOS and UEFI media with `maize boot --verify`.
   Distinguish a guest-confirmed boot from a handoff, unlock prompt,
   mount failure, or timeout. Flag the EXTLINUX and XFS v4 combination

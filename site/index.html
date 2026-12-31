@@ -89,11 +89,12 @@
 				<h3>Prepare a fallback</h3>
 				<div><p>Build a standalone shell with static BusyBox and <a href="https://github.com/airencracken/arise">Arise</a>. Check both inputs first. Add <code>--output rescue.cpio</code> to write the image.</p>
 				<pre><code>bin/maize rescue --native ./busybox --arise ./arise</code></pre>
-				<p>Keep it private. The local console gets root. Check your disk and filesystem drivers with <code>--kernel-config FILE</code> and one <code>--require-built-in SYMBOL</code> per driver. Keep a working boot entry.</p></div>
+				<p>Keep it private. The local console gets root. Check your disk and filesystem drivers with <code>--kernel-config FILE</code> and one <code>--require-built-in SYMBOL</code> per driver. Keep a working boot entry.</p>
+				<p>For encrypted storage, include trusted static tools with <code>--cryptsetup FILE</code> and <code>--lvm FILE</code>. Supply the kernel config, then <a href="https://github.com/airencracken/maize#inspect-lvm-inside-luks2">inspect the volumes read-only</a> from the console.</p></div>
 			</article>
 			<article>
 				<h3>Try a broken Prefix</h3>
-				<div><p>Our <a href="https://github.com/airencracken/maize/blob/master/scripts/boot-rescue.py">boot test</a> starts a disposable VM with two disks. Arise checks the damaged installation, restores three missing paths from a read-only backup, and verifies the result. The native Python launcher stays untouched.</p>
+				<div><p>Our <a href="https://github.com/airencracken/maize/blob/master/scripts/boot-rescue.py">boot test</a> starts a disposable VM with a broken Prefix and a separate backup. The encrypted test runs on LVM inside LUKS2 and checks that switching mounts invalidates approval. Arise checks the damaged installation, restores three missing paths from a read-only backup, and verifies the result. The native Python launcher stays untouched.</p>
 				<pre><code>ROOT=/mnt EPREFIX=/opt/gentoo /arise doctor rescue</code></pre>
 				<p>Use this check after mounting the intended system at <code>/mnt</code>. The rescue shell leaves disks unmounted until you choose one.</p></div>
 			</article>
