@@ -96,7 +96,7 @@
 			<article>
 				<h3>Rehearse recovery</h3>
 				<div><p>Use <a href="https://github.com/airencracken/maize/blob/master/docs/rehearsal.md">maize boot --verify</a> to try a root in QEMU before you change the working boot entry. The snapshot rehearsal restores a missing program with Arise and boots a writable Btrfs snapshot of the repaired system.</p>
-				<p>Check nested subvolumes separately. The test gives <code>/home</code> its own snapshot. Guest confirmation covers the test hardware and startup checks only. See the <a href="https://github.com/airencracken/maize/blob/master/docs/boot.md">boot guide</a> for drivers and loader entries.</p></div>
+				<p>Check nested subvolumes separately. The test gives <code>/home</code> its own snapshot. Maize 0.2.0 reached guest init with BIOS and UEFI GRUB, EXTLINUX on XFS v5, systemd-boot, and an EFI stub. This checks the virtual hardware and startup sequence. Keep a working boot entry on the real machine. See the <a href="https://github.com/airencracken/maize/blob/master/docs/boot.md">boot guide</a> for drivers and loader entries.</p></div>
 			</article>
 		</div>
 	</section>
@@ -123,7 +123,7 @@ bin/maize-tui review --live --tui \
 	<span>Maize / GPL-3.0-only</span>
 	<a href="https://airencracken.github.io/arise/">Arise · Packages and recovery ↗</a>
 	<a href="https://airencracken.github.io/gentooling/">gentooling · Go libraries ↗</a>
-	<a href="https://github.com/airencracken/awaken">Awaken · Installation planning ↗</a>
+	<a href="https://airencracken.github.io/awaken/">Awaken · Installation planning ↗</a>
 	<a href="https://ko-fi.com/airencracken">Support on Ko-fi ↗</a>
 </footer>
 </body>

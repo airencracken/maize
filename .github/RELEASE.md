@@ -1,6 +1,13 @@
-# Next significant release
+# Publish the field guide
 
-- [ ] Review `site/index.html` alongside the Arise and gentooling guides. Test the build commands and NVMe example, including keyboard navigation and mobile layout.
-- [ ] Once the release includes native rescue and boot verification, link the boot and rehearsal guides from the site. Document the tested loaders and the limits of the guest tests.
-- [ ] After releasing, enable GitHub Pages with GitHub Actions as its source. Run **Maize field guide** manually from `master`.
-- [ ] Verify the [public guide](https://airencracken.github.io/maize/), its assets, and the source links. Link it from the README and the other two sites. Switch the gentooling footer link to its Pages site once it is live.
+- Update the version, examples, and download links in `site/index.html`.
+  Run the NVMe example against the kernel version shown on the page. Check the documented boot paths in disposable guests and keep the limits of those results visible.
+- Test the interactive example with the keyboard and check the layout on mobile and desktop.
+- After the release, run the Pages workflow from `master`.
+
+```sh
+gh workflow run pages.yml --ref master -R airencracken/maize
+```
+
+Open the [published guide](https://airencracken.github.io/maize/)
+and verify its assets, release links, and links to the other three projects.
