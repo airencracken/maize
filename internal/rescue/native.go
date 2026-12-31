@@ -1,0 +1,67 @@
+package rescue
+
+import (
+	"bytes"
+	"debug/elf"
+	"errors"
+	"io"
+)
+
+// Check the input without invoking it. Applet names are a sanity check, not
+// proof of provenance. The operator must trust both supplied executables.
+func busyBox(name string, arise []byte) ([]byte, error) {
+	data, err := staticELF(name)
+	if err != nil {
+		return nil, err
+	}
+	a, err := elf.NewFile(bytes.NewReader(arise))
+	if err != nil {
+		return nil, err
+	}
+	b, err := elf.NewFile(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	if a.Machine != b.Machine || a.Class != b.Class || a.Data != b.Data {
+		return nil, errors.New("architecture differs from Arise")
+	}
+	if !bytes.Contains(data, []byte("BusyBox v")) || !bytes.Contains(data, []byte("\x00sh\x00")) || !bytes.Contains(data, []byte("\x00mount\x00")) {
+		return nil, errors.New("expected a static BusyBox with sh and mount")
+	}
+	return data, nil
+}
+
+func (p *Plan) nativeImage(w io.Writer) error {
+	c := newc{w: w}
+	for _, dir := range []string{"bin", "dev", "proc", "sys", "run", "tmp", "mnt", "root", "etc"} {
+		c.entry(dir, 0040755, nil)
+	}
+	c.entry("dev/console", 0020600, nil)
+	c.entry("bin/busybox", 0100755, p.shell)
+	c.entry("init", 0100755, []byte(initScript))
+	c.entry("arise", 0100755, p.payload)
+	return c.finish()
+}
+
+// Use explicit BusyBox calls until the applet symlinks exist. Never fall
+// through to a target init or interpret a command from the kernel arguments.
+const initScript = `#!/bin/busybox sh
+export PATH=/bin:/ HOME=/root TERM=linux
+/bin/busybox mount -t devtmpfs devtmpfs /dev || echo "Cannot mount devtmpfs. Device nodes may be missing."
+/bin/busybox mount -t proc proc /proc || echo "Cannot mount proc."
+/bin/busybox mount -t sysfs sysfs /sys || echo "Cannot mount sysfs."
+/bin/busybox --install -s /bin || echo "Call applets with /bin/busybox."
+echo "Maize rescue shell. No target mounted."
+echo "Inspect /proc/partitions, mount the intended system read-only at /mnt, then run"
+echo "  ROOT=/mnt /arise doctor rescue"
+echo "For Gentoo Prefix also set EPREFIX to its path inside /mnt."
+echo "Use reboot -f or poweroff -f after unmounting your filesystems."
+while :; do
+	if [ -x /bin/setsid ] && [ -x /bin/cttyhack ]; then
+		setsid cttyhack sh -i || /bin/busybox sh -i
+	else
+		/bin/busybox sh -i
+	fi
+	/bin/busybox sleep 1
+done
+`

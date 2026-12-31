@@ -64,7 +64,12 @@ Export refuses rejected requests.
 .TP
 .B rescue
 Preview a private rescue image with a trusted static Arise executable.
-Choose one of
+Use
+.B maize rescue --native ./busybox --arise ./arise --output rescue.cpio
+to build a standalone local root shell from two trusted static executables.
+Anyone with console access gets root. The kernel must have built-in drivers.
+The shell mounts no target disks. Keep a separate normal boot entry.
+Other image sources include
 .BR "--base IMAGE" ,
 .BR "--dracut RELEASE" ,
 or

@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## v0.2.0 (candidate)
+
+- Build a standalone rescue initramfs directly from trusted static BusyBox
+  and Arise binaries with `maize rescue --native`. Preview both digests, use
+  the terminal confirmation screen, or inspect `maize.rescue/v2` JSON.
+  Existing image sources keep their v1 report.
+- Rehearse mounted Prefix recovery in an isolated Firecracker guest.
 
 - Compare boot configs and historical settings in the terminal, CLI, or JSON.
   Stage changes and preview their effects with the target Kconfig tools.

@@ -25,13 +25,13 @@ import (
 	"github.com/airencracken/maize/internal/terminal"
 )
 
-var version = "0.1.0"
+var version = "0.2.0"
 
 const usage = `maize proposes and explains Gentoo kernel configuration changes
 
 Usage:
   maize review [--module-release RELEASE] [--live --kernel-tree PATH] [--config PATH] [--reference PATH] [--tui|--json]
-  maize rescue (--base IMAGE|--dracut RELEASE|--genkernel TREE) [--output FILE.cpio] [--tui|--json]
+  maize rescue (--native BUSYBOX|--base IMAGE|--dracut RELEASE|--genkernel TREE) [--output FILE.cpio] [--tui|--json]
   maize inspect [--root /] [--config PATH] [--format text|json]
   maize generate --kernel-tree PATH --output PATH [--experimental-best-guess|--experimental-minimize] [inspection options]
   maize migrate [--root /] [--format text|json]

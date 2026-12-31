@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/airencracken/maize/schemas/maize.rescue.v2.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "binary", "arise_sha256", "busybox", "busybox_sha256", "created"],
+  "if": {"properties": {"created": {"const": true}}},
+  "then": {"required": ["output", "image_bytes"]},
+  "properties": {
+    "schema": {"const": "maize.rescue/v2"},
+    "binary": {"type": "string"},
+    "arise_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "busybox": {"type": "string", "minLength": 1},
+    "busybox_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "output": {"type": "string"},
+    "created": {"type": "boolean"},
+    "image_bytes": {"type": "integer", "minimum": 1},
+    "kernel_fragment": {"type": "string"}
+  }
+}

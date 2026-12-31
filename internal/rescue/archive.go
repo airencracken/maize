@@ -22,6 +22,18 @@ import (
 const maxBase = 1 << 30
 
 func binary(name string) ([]byte, error) {
+	data, err := staticELF(name)
+	if err != nil {
+		return nil, err
+	}
+	info, err := buildinfo.Read(bytes.NewReader(data))
+	if err != nil || info.Path != "github.com/airencracken/arise/cmd/arise" {
+		return nil, errors.New("expected Go build information for the Arise command")
+	}
+	return data, nil
+}
+
+func staticELF(name string) ([]byte, error) {
 	f, err := os.OpenFile(name, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return nil, err
@@ -32,7 +44,7 @@ func binary(name string) ([]byte, error) {
 		return nil, err
 	}
 	if !st.Mode().IsRegular() || st.Size() > 128<<20 {
-		return nil, errors.New("expected a regular Arise binary up to 128 MiB")
+		return nil, errors.New("expected a regular binary up to 128 MiB")
 	}
 	data, err := io.ReadAll(io.LimitReader(f, 128<<20+1))
 	if err != nil {
@@ -51,15 +63,11 @@ func binary(name string) ([]byte, error) {
 	}
 	for _, p := range e.Progs {
 		if p.Type == elf.PT_INTERP {
-			return nil, errors.New("Arise needs a dynamic loader. Supply a static build")
+			return nil, errors.New("executable needs a dynamic loader. Supply a static build")
 		}
 	}
 	if libs, err := e.ImportedLibraries(); err != nil || len(libs) > 0 {
-		return nil, errors.New("Arise needs shared libraries. Supply a static build")
-	}
-	info, err := buildinfo.Read(reader)
-	if err != nil || info.Path != "github.com/airencracken/arise/cmd/arise" {
-		return nil, errors.New("expected Go build information for the Arise command")
+		return nil, errors.New("executable needs shared libraries. Supply a static build")
 	}
 	return data, nil
 }
@@ -171,21 +179,43 @@ func scan(r *bufio.Reader) error {
 }
 
 func appendArise(w io.Writer, data []byte) error {
-	// Fixed ownership, timestamps and inode numbers for reproducible output.
-	for i, name := range []string{"arise", "TRAILER!!!"} {
-		mode := 0100755
-		if i == 1 {
-			mode = 0
-			data = nil
+	c := newc{w: w}
+	c.entry("arise", 0100755, data)
+	return c.finish()
+}
+
+// The archive contains only fixed names. No input path is used as a member.
+type newc struct {
+	w   io.Writer
+	ino int
+	err error
+}
+
+func (c *newc) entry(name string, mode int, data []byte) {
+	if c.err != nil {
+		return
+	}
+	c.ino++
+	major, minor := 0, 0
+	if name == "dev/console" {
+		major, minor = 5, 1
+	}
+	_, c.err = fmt.Fprintf(c.w, "070701%08x%08x%08x%08x%08x%08x%08x%08x%08x%08x%08x%08x%08x%s\x00", c.ino, mode, 0, 0, 1, 0, len(data), 0, 0, major, minor, len(name)+1, 0, name)
+	for _, part := range [][]byte{make([]byte, -(111+len(name))&3), data, make([]byte, -len(data)&3)} {
+		if c.err != nil {
+			return
 		}
-		if _, err := fmt.Fprintf(w, "070701%08x%08x%08x%08x%08x%08x%08x%08x%08x%08x%08x%08x%08x%s\x00", i+1, mode, 0, 0, 1, 0, len(data), 0, 0, 0, 0, len(name)+1, 0, name); err != nil {
-			return err
-		}
-		for _, part := range [][]byte{make([]byte, -(111+len(name))&3), data, make([]byte, -len(data)&3)} {
-			if _, err := w.Write(part); err != nil {
-				return err
+		if len(part) > 0 {
+			var n int
+			n, c.err = c.w.Write(part)
+			if c.err == nil && n != len(part) {
+				c.err = io.ErrShortWrite
 			}
 		}
 	}
-	return nil
+}
+
+func (c *newc) finish() error {
+	c.entry("TRAILER!!!", 0, nil)
+	return c.err
 }

@@ -138,3 +138,44 @@ cp "$TEST_IMAGE" "$dest/base.cpio"
 		t.Fatal("accepted option as release")
 	}
 }
+
+func TestNativeImage(t *testing.T) {
+	dir := t.TempDir()
+	bin, err := os.ReadFile(os.Args[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Test the writer independently of the input executable validation.
+	p := Plan{BusyBox: "/bin/busybox", shell: []byte("static shell"), payload: []byte("static arise"), Output: filepath.Join(dir, "new.cpio")}
+	if err := p.Build(t.Context(), io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(p.Output)
+	if err != nil || !p.Created || int64(len(data)) != p.Bytes {
+		t.Fatal(err, p.Bytes)
+	}
+	for _, text := range []string{"dev/console", "bin/busybox", "init\x00", "#!/bin/busybox sh", "arise\x00", "static arise", "static shell", "TRAILER!!!"} {
+		if !bytes.Contains(data, []byte(text)) {
+			t.Fatal("missing", text)
+		}
+	}
+	if err := p.Build(t.Context(), io.Discard); err == nil {
+		t.Fatal("clobbered rescue image")
+	}
+	var again bytes.Buffer
+	if err := p.nativeImage(&again); err != nil || !bytes.Equal(again.Bytes(), data) {
+		t.Fatal("non-reproducible image", err)
+	}
+	if err := p.nativeImage(io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := PrepareImage("other", "", "", "busybox", "arise", ""); err == nil || !strings.Contains(err.Error(), "combined") {
+		t.Fatal("ambiguous source", err)
+	}
+	if _, err := busyBox(write(t, filepath.Join(dir, "invalid"), bin[:128]), bin); err == nil {
+		t.Fatal("accepted invalid busybox")
+	}
+	if _, err := busyBox("/bin/sh", bin); err == nil {
+		t.Fatal("accepted host shell as static BusyBox")
+	}
+}

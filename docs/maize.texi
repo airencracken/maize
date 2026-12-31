@@ -78,6 +78,16 @@ maize review --root /mnt/gentoo --module-release 6.15-gentoo --json
 
 @section rescue
 
+Build an independent, local root shell with trusted static executables.
+The kernel must include the console, storage, and filesystem drivers.
+Anyone with console access gets root. Keep this image private. No disks
+are mounted automatically. Use a separate boot entry.
+
+@example
+maize rescue --native ./busybox --arise ./arise --json
+maize rescue --native ./busybox --arise ./arise --output rescue.cpio
+@end example
+
 Preview with @command{maize rescue --dracut RELEASE} or
 @command{maize rescue --genkernel /usr/src/linux}.  Add @option{--output}
 to invoke the trusted local builder in a staging directory.  For an existing

@@ -15,13 +15,14 @@ import (
 func runRescue(args []string, out, stderr io.Writer) int {
 	f := flag.NewFlagSet("maize rescue", flag.ContinueOnError)
 	f.SetOutput(stderr)
+	native := f.String("native", "", "build a standalone local rescue shell using a trusted static BusyBox file")
 	base := f.String("base", "", "existing raw newc or gzip initramfs")
 	dracut := f.String("dracut", "", "ask dracut to build a staged base for RELEASE")
 	genkernel := f.String("genkernel", "", "ask genkernel to build a staged base for absolute TREE")
 	arise := f.String("arise", "/usr/bin/arise", "trusted static Arise executable")
 	output := f.String("output", "", "create a new private .cpio file (default preview only)")
 	format := f.String("format", "text", "text or json")
-	js := f.Bool("json", false, "emit maize.rescue/v1")
+	js := f.Bool("json", false, "emit JSON (v2 for native images)")
 	ui := f.Bool("tui", false, "review and confirm interactively")
 	if err := f.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -36,7 +37,7 @@ func runRescue(args []string, out, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "Try maize rescue --help. Choose text, JSON, or --tui.")
 		return 2
 	}
-	p, err := rescue.Prepare(*base, *dracut, *genkernel, *arise, *output)
+	p, err := rescue.PrepareImage(*base, *dracut, *genkernel, *native, *arise, *output)
 	if err != nil {
 		fmt.Fprintln(stderr, safe(err.Error()))
 		return 1
@@ -81,7 +82,13 @@ func rescueText(p *rescue.Plan) string {
 			fmt.Fprintln(&b, "Use --output FILE.cpio to build.")
 		}
 	}
-	if p.Base != "" {
+	if p.BusyBox != "" {
+		fmt.Fprintln(&b, "Builder   Maize local rescue shell")
+		fmt.Fprintln(&b, "BusyBox   "+safe(p.BusyBox))
+		fmt.Fprintln(&b, "SHA256    "+p.BusyBoxDigest)
+		fmt.Fprintln(&b, "Anyone at the console gets a root shell. No disks are mounted automatically.")
+		fmt.Fprintln(&b, "Use a kernel with built-in storage and filesystem drivers. No modules or firmware are included.")
+	} else if p.Base != "" {
 		fmt.Fprintln(&b, "Base      "+safe(p.Base))
 	} else {
 		fmt.Fprintln(&b, "Builder   "+safe(strings.Join(p.Command, " ")))

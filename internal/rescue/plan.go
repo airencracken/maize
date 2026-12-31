@@ -15,22 +15,29 @@ import (
 )
 
 type Plan struct {
-	Schema  string   `json:"schema"`
-	Binary  string   `json:"binary"`
-	Digest  string   `json:"arise_sha256"`
-	Base    string   `json:"base,omitempty"`
-	Command []string `json:"command,omitempty"`
-	Output  string   `json:"output,omitempty"`
-	Bytes   int64    `json:"image_bytes,omitempty"`
-	Created bool     `json:"created"`
-	Embed   string   `json:"kernel_fragment,omitempty"`
-	payload []byte
+	Schema        string   `json:"schema"`
+	Binary        string   `json:"binary"`
+	Digest        string   `json:"arise_sha256"`
+	Base          string   `json:"base,omitempty"`
+	Command       []string `json:"command,omitempty"`
+	Output        string   `json:"output,omitempty"`
+	Bytes         int64    `json:"image_bytes,omitempty"`
+	Created       bool     `json:"created"`
+	Embed         string   `json:"kernel_fragment,omitempty"`
+	BusyBox       string   `json:"busybox,omitempty"`
+	BusyBoxDigest string   `json:"busybox_sha256,omitempty"`
+	shell         []byte
+	payload       []byte
 }
 
 var simplePath = regexp.MustCompile(`^/[a-zA-Z0-9_+./-]+$`)
 var releaseName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.+-]*$`)
 
 func Prepare(base, dracut, genkernel, arise, output string) (*Plan, error) {
+	return PrepareImage(base, dracut, genkernel, "", arise, output)
+}
+
+func PrepareImage(base, dracut, genkernel, native, arise, output string) (*Plan, error) {
 	p := &Plan{Schema: "maize.rescue/v1", Binary: arise, Base: base, Output: output}
 	if output != "" {
 		if _, err := os.Lstat(output); !os.IsNotExist(err) {
@@ -44,7 +51,13 @@ func Prepare(base, dracut, genkernel, arise, output string) (*Plan, error) {
 			p.Embed = fmt.Sprintf("CONFIG_BLK_DEV_INITRD=y\nCONFIG_INITRAMFS_SOURCE=%q\n", abs)
 		}
 	}
+	if native != "" && (base != "" || dracut != "" || genkernel != "") {
+		return nil, errors.New("--native cannot be combined with another image source")
+	}
 	switch {
+	case native != "":
+		p.Schema = "maize.rescue/v2"
+		p.BusyBox = native
 	case base != "" && dracut == "" && genkernel == "":
 	case dracut != "" && base == "" && genkernel == "":
 		if !releaseName.MatchString(dracut) {
@@ -57,13 +70,20 @@ func Prepare(base, dracut, genkernel, arise, output string) (*Plan, error) {
 		}
 		p.Command = []string{"genkernel", "--kerneldir=" + genkernel, "--no-mountboot", "--no-bootloader", "--no-symlink", "--no-save-config", "--no-module-rebuild", "--no-clean", "--no-mrproper", "--no-integrated-initramfs", "--no-compress-initramfs", "--bootdir=STAGE", "--initramfs-filename=base.cpio", "--install", "initramfs"}
 	default:
-		return nil, errors.New("choose exactly one of --base IMAGE, --dracut RELEASE, or --genkernel TREE")
+		return nil, errors.New("choose exactly one of --native BUSYBOX, --base IMAGE, --dracut RELEASE, or --genkernel TREE")
 	}
 	data, err := binary(arise)
 	if err != nil {
 		return nil, err
 	}
 	p.payload, p.Digest = data, digest(data)
+	if native != "" {
+		p.shell, err = busyBox(native, data)
+		if err != nil {
+			return nil, fmt.Errorf("BusyBox: %w", err)
+		}
+		p.BusyBoxDigest = digest(p.shell)
+	}
 	if base != "" && output == "" {
 		if _, err = copyBase(io.Discard, base); err != nil {
 			return nil, err
@@ -100,6 +120,14 @@ func (p *Plan) Build(ctx context.Context, logs io.Writer) error {
 		base = filepath.Join(dir, "base.cpio")
 	}
 	err := fileutil.CreateAtomic(p.Output, func(w io.Writer) error {
+		if p.BusyBox != "" {
+			image := countingWriter{Writer: w}
+			if err := p.nativeImage(&image); err != nil {
+				return err
+			}
+			p.Bytes = image.size
+			return ctx.Err()
+		}
 		n, err := copyBase(w, base)
 		if err != nil {
 			return err

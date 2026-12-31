@@ -193,6 +193,51 @@ preview the full external module set.
 
 ## Build a rescue image
 
+### Standalone Maize shell
+
+Use trusted static BusyBox and Arise executables for the same architecture.
+The kernel needs initramfs, devtmpfs, procfs, sysfs, a console, and built-in
+drivers for your storage and filesystem. BusyBox needs sh, mount, and sleep.
+The setsid and cttyhack applets enable shell job control. Maize reads both
+executables without running them. Verify their provenance yourself.
+
+```sh
+maize rescue --native ./busybox --arise ./arise --json
+maize rescue --native ./busybox --arise ./arise --tui --output ./rescue.cpio
+```
+
+Omit `--tui` to create the same image directly. Native mode writes a new
+uncompressed newc archive with a local **unauthenticated root shell**.
+Anyone with console access can operate it. Use a private, temporary boot
+entry. It does not run dracut, genkernel, or package hooks. It mounts kernel
+filesystems only and leaves your disks alone. No network service, modules,
+firmware, automatic disk discovery, unlocking, or switch to a real root is
+included. Keep a separate working normal boot entry.
+
+After booting, inspect `/proc/partitions`. For a known ext4 device containing
+a Prefix at `/opt/gentoo`, start with a read-only inspection. Substitute your
+own device and omit EPREFIX on a conventional installation.
+
+```sh
+mount -t ext4 -o ro,noload /dev/vda /mnt
+ROOT=/mnt EPREFIX=/opt/gentoo /arise doctor rescue
+```
+
+Use a cleanly unmounted filesystem. Skipping ext4 journal replay may show
+stale data after a crash. Do not repair from an inconsistent view.
+
+To repeat the offline boot test on Linux with KVM, Bubblewrap, Firecracker,
+mke2fs, and a compatible guest kernel, run the following as an ordinary user.
+The test attaches two disposable ext4 images, restores missing Prefix
+launchers and a tool with Arise 0.1.12, and verifies the results. It needs
+BusyBox with cmp, cat, test, mkdir, umount, and reboot.
+
+```sh
+python3 scripts/boot-rescue.py ./firecracker ./vmlinux ./rescue.cpio
+```
+
+### Extend an existing image or invoke a local builder
+
 ```sh
 maize rescue --base ./working.cpio --json
 maize rescue --base ./working.cpio --output ./rescue.cpio

@@ -78,8 +78,15 @@
 			</article>
 			<article>
 				<h3>Prepare a fallback</h3>
-				<div><p>Preview a rescue initramfs with a trusted static <a href="https://github.com/airencracken/arise">Arise</a> binary. Use a working newc archive, raw or gzip-compressed. Leave out <code>--output</code> for a preview.</p>
-				<pre><code>bin/maize rescue --base working.cpio --arise ./arise</code></pre></div>
+				<div><p>Build a standalone shell with static BusyBox and <a href="https://github.com/airencracken/arise">Arise</a>. Check both inputs first. Add <code>--output rescue.cpio</code> to write the image.</p>
+				<pre><code>bin/maize rescue --native ./busybox --arise ./arise</code></pre>
+				<p>Keep it private. The local console gets root. Build storage and filesystem drivers into the kernel, and keep a working boot entry.</p></div>
+			</article>
+			<article>
+				<h3>Try a broken Prefix</h3>
+				<div><p>Our <a href="https://github.com/airencracken/maize/blob/master/scripts/boot-rescue.py">boot test</a> starts a disposable VM with two disks. Arise checks the damaged installation, restores three missing paths from a read-only backup, and verifies the result. The native Python launcher stays untouched.</p>
+				<pre><code>ROOT=/mnt EPREFIX=/opt/gentoo /arise doctor rescue</code></pre>
+				<p>Use this check after mounting the intended system at <code>/mnt</code>. The rescue shell leaves disks unmounted until you choose one.</p></div>
 			</article>
 		</div>
 	</section>
