@@ -47,6 +47,7 @@ func reviewUI(opts review.Options, r *review.Report, q string, all bool, path st
 	}
 	_, plain := os.LookupEnv("NO_COLOR")
 	d := &desk{report: r, query: q, all: all, output: path, plain: plain}
+	d.boot = r.Modules != nil && !opts.Live && q == "" && len(r.Pending) == 0
 	if opts.Live {
 		ctx, cancel := context.WithCancel(context.Background())
 		var mu sync.Mutex
@@ -394,6 +395,9 @@ func (d *desk) render() string {
 	}
 	if d.boot {
 		mode = "Sources and boot"
+		if d.report.Modules != nil {
+			mode = "Modules and boot"
+		}
 	}
 	header := d.paint(gold, " MAIZE ") + " / " + mode + fmt.Sprintf("    %d matches    ", len(d.items)) + d.paint(mint, fmt.Sprintf("%d staged", len(d.report.Pending)))
 	if d.evaluate != nil {
@@ -410,6 +414,9 @@ func (d *desk) render() string {
 	lines := []string{fit(header, w), rule}
 	body := h - 6
 	footer := " j/k move   J/K page   / find   a all   p pending   b boot   q quit"
+	if d.report.Modules != nil {
+		footer = " j/k move   / find   a all   p pending   b modules/boot   q quit"
+	}
 	hint := " h/l source   space take   u undo   w write fragment   Ctrl+d/u help"
 	left := w / 2
 	extra := 0
@@ -449,7 +456,7 @@ func (d *desk) render() string {
 	start := max(0, min(d.pos-(body-1)/2, len(d.items)-(body-1)))
 	for i := 0; i < body; i++ {
 		line := ""
-		if !d.boot {
+		if !d.boot && !d.effects {
 			if i == 0 {
 				labels := ""
 				if extra > 0 {

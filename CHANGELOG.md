@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Compare boot configs and historical settings in the terminal, CLI, or JSON.
+  Stage changes and preview their effects with the target Kconfig tools.
+- Check external module ownership for a target release, including mounted roots.
+- Preview or build a private rescue initramfs with a static Arise binary.
+- Keep generated Kconfig files inside a private build directory.
+
 ## v0.1.0
 
 This first tagged release makes generation preserve a working configuration and

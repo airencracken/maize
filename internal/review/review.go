@@ -16,6 +16,7 @@ import (
 )
 
 type Options struct {
+	ModuleRelease                           string
 	Live                                    bool
 	Root, Baseline, Config, Reference, Tree string
 	History                                 []string
@@ -40,6 +41,7 @@ type Row struct {
 }
 
 type Report struct {
+	Modules   *ModuleReport `json:"modules,omitempty"`
 	selectors map[kernel.Symbol][]selector
 	depends   map[kernel.Symbol][]string
 	Preview   *Preview          `json:"preview,omitempty"`
@@ -74,6 +76,12 @@ func Load(ctx context.Context, o Options) (*Report, error) {
 	}
 	defer root.Close()
 	r := &Report{Schema: "maize.review/v1", Boot: []BootEntry{}, Warnings: []string{}, Rows: []Row{}, Pending: map[string]string{}}
+	if o.ModuleRelease != "" {
+		r.Modules, err = inspectModules(ctx, root, o.ModuleRelease)
+		if err != nil {
+			return nil, err
+		}
+	}
 	r.bootEntries(root)
 	var saved []string
 	entries, err := fs.ReadDir(root.FS(), "boot")

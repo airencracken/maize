@@ -113,3 +113,11 @@ func TestLivePreviewCacheTracksValuesAndRetriesFailures(t *testing.T) {
 		t.Fatal(calls, r.Preview, d.failure)
 	}
 }
+
+func TestBootViewShowsExternalModules(t *testing.T) {
+	d := &desk{width: 110, height: 25, plain: true, report: &review.Report{Modules: &review.ModuleReport{Release: "6.15-custom", Packages: []review.ModuleOwner{{CPV: "sys-fs/zfs-2", State: "target_missing"}}}}}
+	d.Update(tea.KeyPressMsg{Code: 'b', Text: "b"})
+	if screen := d.render(); !strings.Contains(screen, "6.15-custom") || !strings.Contains(screen, "sys-fs/zfs-2") || !strings.Contains(screen, "Rebuild candidate") {
+		t.Fatal(screen)
+	}
+}

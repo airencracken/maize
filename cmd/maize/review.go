@@ -32,6 +32,13 @@ func runReview(args []string, out, errOut io.Writer) int {
 	f.StringVar(&opts.Config, "config", "", "proposed config (default current)")
 	f.StringVar(&opts.Reference, "reference", "", "distribution kernel config (default newest other /boot/config-*-dist-bin)")
 	f.StringVar(&opts.Tree, "kernel-tree", "", "read Kconfig help and dependencies from this tree")
+	f.Func("module-release", "check recorded external modules for this exact kernel release", func(v string) error {
+		if v == "" || opts.ModuleRelease != "" {
+			return errors.New("specify one nonempty kernel release")
+		}
+		opts.ModuleRelease = v
+		return nil
+	})
 	var history, takes, sets reviewArgs
 	f.BoolVar(&opts.Live, "live", false, "execute trusted --kernel-tree Kconfig to preview staged changes")
 	f.Var(&sets, "set", "stage SYMBOL=y|m|n for --live (repeatable)")
@@ -156,7 +163,30 @@ func writeFragment(r *review.Report, path string) error {
 }
 
 func contextLines(r *review.Report) []string {
-	lines := []string{"Configuration sources"}
+	var lines []string
+	if m := r.Modules; m != nil {
+		lines = append(lines, fmt.Sprintf("External modules for %s   %d packages", safe(m.Release), len(m.Packages)))
+		missing := false
+		for _, pkg := range m.Packages {
+			label := "No module files recorded. Check the package configuration."
+			switch pkg.State {
+			case "target_missing":
+				label = "Rebuild candidate. Files recorded only for other releases."
+				missing = true
+			case "current":
+				label = "Matching release recorded."
+			}
+			lines = append(lines, "  "+safe(pkg.CPV)+"   "+label)
+			for _, path := range pkg.Files {
+				lines = append(lines, "    "+safe(path))
+			}
+		}
+		if missing {
+			lines = append(lines, "  With the intended root and kernel selected, preview all external module packages with arise --pretend @module-rebuild.")
+		}
+		lines = append(lines, "  Ownership records cannot confirm loadability or initramfs contents.", "")
+	}
+	lines = append(lines, "Configuration sources")
 	for _, src := range r.Sources {
 		lines = append(lines, fmt.Sprintf("  %-7s %s", src.ID, safe(src.Path)))
 	}

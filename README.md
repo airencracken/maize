@@ -171,6 +171,26 @@ export requires all requested values to survive Kconfig. Rejected exports
 still print the preview and exit with status 1. The fragment includes only the
 requests, so still resolve the fragment against the intended target.
 
+## Check external kernel modules
+
+Give the exact release you plan to boot, including any local suffix.
+This check also works from a rescue environment without running Kconfig.
+Mount procfs on the machine running Maize so it can hold the selected
+package database open through `/proc/self/fd`.
+
+```sh
+maize review --module-release 6.15-gentoo --tui
+maize review --root /mnt/gentoo --module-release 6.15-gentoo --json
+```
+
+The module check opens in the boot view. Press `b` to switch views or inspect `modules.packages` in JSON. A package with
+files only for other releases is a rebuild candidate. A package with no
+recorded module files needs a closer look at its build settings. A match
+means at least one file was recorded for this release. Check the files,
+module compatibility, and initramfs before switching. On the target system,
+select the intended kernel and use `arise --pretend @module-rebuild` to
+preview the full external module set.
+
 ## Build a rescue image
 
 ```sh

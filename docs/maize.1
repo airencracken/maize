@@ -43,6 +43,13 @@ The optional
 build supports / to search, h and l to select a source, Space to stage,
 p for pending changes, w to write, b for boot entries, and q to quit.
 .PP
+Run
+.B maize review --root /mnt/gentoo --module-release 6.15-gentoo
+to check external module ownership against an exact kernel release.
+Include local suffixes. Press b in the terminal view or inspect
+.B modules.packages
+in JSON. A matching record does not establish loadability or initramfs coverage.
+.PP
 To simulate a change, use
 .BR "maize review --live --kernel-tree /usr/src/linux --set BLK_DEV_NVME=m" .
 Use a trusted tree because this executes Kconfig tools and may invoke make.

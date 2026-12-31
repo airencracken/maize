@@ -60,7 +60,7 @@ _maize()
 	local common="--color --config --format --help --procfs --repository --root --snapshot-consistency --sysfs --verbose"
 	case "$command" in
 		review)
-			COMPREPLY=( $(compgen -W "--root --config --baseline --reference --history --live --set --kernel-tree --symbol --all --verbose --take --output --tui --json --format --help" -- "$cur") )
+			COMPREPLY=( $(compgen -W "--root --config --baseline --reference --history --module-release --live --set --kernel-tree --symbol --all --verbose --take --output --tui --json --format --help" -- "$cur") )
 			;;
 		rescue)
 			COMPREPLY=( $(compgen -W "--base --genkernel --dracut --arise --output --tui --json --format --help" -- "$cur") )

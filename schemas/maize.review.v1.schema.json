@@ -17,6 +17,23 @@
         }
       }
     },
+    "modules": {
+      "type": "object", "additionalProperties": false, "required": ["release", "packages"],
+      "properties": {
+        "release": {"type": "string", "minLength": 1},
+        "packages": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["cpv", "state"],
+            "properties": {
+              "cpv": {"type": "string"},
+              "state": {"enum": ["target_missing", "current", "no_module_artifacts"]},
+              "files": {"$ref": "#/$defs/strings"}
+            }
+          }
+        }
+      }
+    },
     "boot": {
       "type": "array",
       "items": {

@@ -122,3 +122,55 @@ fi
 		t.Fatal("input modified")
 	}
 }
+
+func TestModuleReleaseReview(t *testing.T) {
+	root := t.TempDir()
+	write := func(path, body string) {
+		path = filepath.Join(root, path)
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("boot/config-6.15", "CONFIG_MODULES=y\n")
+	for pkg, body := range map[string]string{
+		"driver-1": "obj /lib/modules/6.15/extra/a.ko.gz hash 0\n",
+		"match-1":  "obj /usr/lib/modules/6.15-local/extra/b.ko.xz hash 0\n",
+		"empty-1":  "dir /usr\n",
+	} {
+		for f, b := range map[string]string{"EAPI": "8", "SLOT": "0", "repository": "gentoo", "INHERITED": "linux-mod-r1", "CONTENTS": body} {
+			write("var/db/pkg/cat/"+pkg+"/"+f, b)
+		}
+	}
+	var out, diag bytes.Buffer
+	call := func(args ...string) int {
+		out.Reset()
+		diag.Reset()
+		return run(append([]string{"review", "--root", root, "--module-release"}, args...), &out, &diag)
+	}
+	if call("6.15-local") != 0 || !strings.Contains(out.String(), "cat/driver-1   Rebuild candidate") || !strings.Contains(out.String(), "arise --pretend @module-rebuild") {
+		t.Fatal(out.String(), diag.String())
+	}
+	var r review.Report
+	if call("6.15-local", "--json") != 0 || json.Unmarshal(out.Bytes(), &r) != nil || r.Modules == nil || r.Modules.Release != "6.15-local" || len(r.Modules.Packages) != 3 {
+		t.Fatal(out.String(), diag.String())
+	}
+	for i, want := range []string{"target_missing", "no_module_artifacts", "current"} {
+		if r.Modules.Packages[i].State != want {
+			t.Fatal(r.Modules)
+		}
+	}
+	for _, invalid := range []string{"", "../bad"} {
+		if call(invalid) == 0 {
+			t.Fatal("accepted", invalid)
+		}
+	}
+	if err := os.Remove(filepath.Join(root, "var/db/pkg/cat/match-1/CONTENTS")); err != nil {
+		t.Fatal(err)
+	}
+	if call("6.15-local", "--json") == 0 || out.Len() != 0 || !strings.Contains(diag.String(), "cat/match-1/CONTENTS") {
+		t.Fatal("reported partial inventory", out.String())
+	}
+}

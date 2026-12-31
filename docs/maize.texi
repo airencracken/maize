@@ -66,6 +66,16 @@ maize review --live --kernel-tree /usr/src/linux --set BLK_DEV_NVME=m --json
 Check @code{preview.rejected} in @code{maize.review/v2} even if the preview
 succeeded.  Verify storage support in a boot test.
 
+Check external module packages for an exact kernel release, including
+local suffixes.  Press @kbd{b} in the terminal view or inspect
+@code{modules.packages} in JSON.  Check packages that have files only for
+other releases or no recorded modules.  A matching record cannot confirm
+loadability or initramfs coverage.
+
+@example
+maize review --root /mnt/gentoo --module-release 6.15-gentoo --json
+@end example
+
 @section rescue
 
 Preview with @command{maize rescue --dracut RELEASE} or

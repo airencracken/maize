@@ -101,3 +101,17 @@ func TestOfflineRootPrefersSavedReleasesOverRescueProc(t *testing.T) {
 		t.Fatal(r, err)
 	}
 }
+
+func TestModuleReviewRejectsExternalVDB(t *testing.T) {
+	root, external := t.TempDir(), t.TempDir()
+	fixture(t, root, "boot/config-6.15", "CONFIG_MODULES=y\n")
+	if err := os.MkdirAll(filepath.Join(external, "db/pkg"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(external, filepath.Join(root, "var")); err != nil {
+		t.Fatal(err)
+	}
+	if r, err := Load(t.Context(), Options{Root: root, ModuleRelease: "6.15"}); err == nil || r != nil {
+		t.Fatal("read a database outside the mounted root")
+	}
+}
