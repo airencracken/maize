@@ -77,26 +77,21 @@
 				<pre><code>bin/maize review --module-release 7.3.9-gentoo --json</code></pre></div>
 			</article>
 			<article>
-				<h3>Test a new boot path</h3>
-				<div><p>Preview a normal boot image and a separate GRUB, EXTLINUX, systemd-boot, or EFI stub entry. Keep your working entry. The kernel must have built-in storage drivers.</p>
-				<pre><code>bin/maize boot --busybox ./busybox --kernel-config ./target.config \
-  --device /dev/nvme0n1p2 --fs btrfs --subvol @root</code></pre>
-				<p>Boot prepared media in QEMU with <code>maize boot --verify</code>. See <a href="https://github.com/airencracken/maize/blob/master/docs/rehearsal.md">which BIOS and UEFI paths reached guest init</a> and where EXTLINUX failed before Linux started.</p>
-				<p>Still running an older XFS root? <a href="https://github.com/airencracken/maize/blob/master/docs/boot.md#check-xfs-before-rebooting">Check it before rebooting</a>. <code>maize boot --check</code> compares the root format with your kernel config and flags EXTLINUX lookup risks on the boot volume.</p>
-				<p>Our <a href="https://github.com/airencracken/maize/blob/master/scripts/boot-root.py">guest test</a> unlocked LUKS2, activated an LVM volume, started init from both XFS and a Btrfs subvolume, and verified that each root could be remounted writable. Read the <a href="https://github.com/airencracken/maize/blob/master/docs/boot.md">boot guide</a> before staging an image.</p></div>
+				<h3>Check the impact</h3>
+				<div><p>Try building NVMe support as a module. Maize asks Kconfig what else would change. Review the result before you edit your working config. Use a trusted kernel tree.</p>
+				<pre><code>bin/maize review --live --kernel-tree /usr/src/linux \
+  --set BLK_DEV_NVME=m</code></pre></div>
 			</article>
 			<article>
 				<h3>Prepare a fallback</h3>
-				<div><p>Build a standalone shell with static BusyBox and <a href="https://github.com/airencracken/arise">Arise</a>. Check both inputs first. Add <code>--output rescue.cpio</code> to write the image.</p>
-				<pre><code>bin/maize rescue --native ./busybox --arise ./arise</code></pre>
-				<p>Keep it private. The local console gets root. Check your disk and filesystem drivers with <code>--kernel-config FILE</code> and one <code>--require-built-in SYMBOL</code> per driver. Keep a working boot entry.</p>
-				<p>For encrypted storage, include trusted static tools with <code>--cryptsetup FILE</code> and <code>--lvm FILE</code>. Supply the kernel config, then <a href="https://github.com/airencracken/maize#inspect-lvm-inside-luks2">inspect the volumes read-only</a> from the console.</p></div>
+				<div><p>Preview adding a trusted static <a href="https://airencracken.github.io/arise/">Arise</a> binary to a working initramfs. Use a raw newc archive or a gzip-compressed one. Check the digest and add <code>--output rescue.cpio</code> to write a separate image.</p>
+				<pre><code>bin/maize rescue --base ./working.cpio --arise ./arise --json</code></pre>
+				<p>Keep your known-good boot entry. Test the new image on a disposable system first.</p></div>
 			</article>
 			<article>
-				<h3>Try a broken Prefix</h3>
-				<div><p>Our <a href="https://github.com/airencracken/maize/blob/master/scripts/boot-rescue.py">boot test</a> starts a disposable VM with a broken Prefix and a separate backup. The encrypted test runs on LVM inside LUKS2 and checks that switching mounts invalidates approval. Arise checks the damaged installation, restores three missing paths from a read-only backup, and verifies the result. The native Python launcher stays untouched.</p>
-				<pre><code>ROOT=/mnt EPREFIX=/opt/gentoo /arise doctor rescue</code></pre>
-				<p>Use this check after mounting the intended system at <code>/mnt</code>. The rescue shell leaves disks unmounted until you choose one.</p></div>
+				<h3>Inspect a mounted system</h3>
+				<div><p>From a rescue shell, mount the intended root read-only at <code>/mnt/gentoo</code>. Check the installed kernel files and boot entries without relying on the rescue host’s running kernel.</p>
+				<pre><code>bin/maize review --root /mnt/gentoo</code></pre></div>
 			</article>
 		</div>
 	</section>
@@ -121,7 +116,8 @@ bin/maize-tui review --live --tui \
 </main>
 <footer class="wrap">
 	<span>Maize / GPL-3.0-only</span>
-	<a href="https://github.com/airencracken/gentooling">Built with Gentooling ↗</a>
+	<a href="https://airencracken.github.io/arise/">Arise · Packages and recovery ↗</a>
+	<a href="https://github.com/airencracken/gentooling">gentooling · Go libraries ↗</a>
 </footer>
 </body>
 </html>
