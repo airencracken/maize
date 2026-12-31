@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="description" content="Compare Gentoo kernel configurations, preview Kconfig changes, and check external modules before you boot.">
+	<title>Maize — Kernel configuration for Gentoo</title>
+	<link rel="icon" href="maize.svg" type="image/svg+xml">
+	<link rel="stylesheet" href="maize.css">
+</head>
+<body>
+<header class="wrap">
+	<a class="logo" href="./"><img src="maize.svg" alt="" width="44" height="48">Maize</a>
+	<nav aria-label="Main">
+		<a href="#guide">Field guide</a>
+		<a href="#build">Build</a>
+		<a href="https://github.com/airencracken/maize">GitHub <span aria-hidden="true">↗</span></a>
+	</nav>
+</header>
+<main>
+	<section class="wrap hero">
+		<div>
+			<p class="tag"><i></i> Gentoo Linux / Kernel configuration</p>
+			<h1>Change one <br>option. <em>See <br>what follows.</em></h1>
+			<p class="intro">Maize shows how a kernel setting affects other drivers, installed packages, and the path to your root filesystem. Start with a config you know works.</p>
+			<a class="button" href="#build">Build Maize <span aria-hidden="true">↓</span></a>
+		</div>
+		<div class="sample">
+			<fieldset>
+				<legend>Try an NVMe configuration</legend>
+				<div class="bar"><span>maize review</span><span>7.3.9-gentoo</span></div>
+				<h2>How should NVMe load?</h2>
+				<input type="radio" name="mode" value="y" id="y"><label for="y"><kbd>y</kbd> Built in</label>
+				<input type="radio" name="mode" value="m" id="m" checked><label for="m"><kbd>m</kbd> Module</label>
+				<input type="radio" name="mode" value="n" id="n"><label for="n"><kbd>n</kbd> Off</label>
+				<div class="states">
+					<section class="built">
+						<h3>Baseline · no changes</h3>
+						<dl><dt>BLK_DEV_NVME</dt><dd>y</dd>
+						<dt>NVME_CORE</dt><dd>y</dd>
+						<dt>NVME_MULTIPATH</dt><dd>y</dd></dl>
+						<p>The driver is already built into this kernel. Maize has nothing to stage.</p>
+					</section>
+					<section class="module">
+						<h3>1 request · 2 indirect changes</h3>
+						<dl><dt>BLK_DEV_NVME</dt><dd>y → <b>m</b></dd>
+						<dt>NVME_CORE</dt><dd>y → <b>m</b></dd>
+						<dt>NVME_HWMON</dt><dd>absent → <b>n</b></dd></dl>
+						<p>If your root filesystem needs NVMe, include the driver and its dependencies in the initramfs.</p>
+					</section>
+					<section class="off">
+						<h3>1 request · 4 indirect changes</h3>
+						<dl><dt>BLK_DEV_NVME</dt><dd>y → <b>n</b></dd>
+						<dt>NVME_CORE</dt><dd>y → <b>absent</b></dd>
+						<dt>NVME_HOST_AUTH</dt><dd>n → <b>absent</b></dd>
+						<dt>NVME_MULTIPATH</dt><dd>y → <b>absent</b></dd>
+						<dt>NVME_VERBOSE_ERRORS</dt><dd>n → <b>absent</b></dd></dl>
+						<p>Check where your root filesystem lives. Without the driver, the kernel may lose access to the disk.</p>
+					</section>
+				</div>
+			</fieldset>
+			<small>Recorded Kconfig results from one Gentoo system. Choose a setting to compare. Your results depend on your config.</small>
+		</div>
+	</section>
+	<section class="guide" id="guide">
+		<div class="wrap">
+			<p class="tag">Field guide / 01–03</p>
+			<h2>Before the next reboot</h2>
+			<article>
+				<h3>Find the last good config</h3>
+				<div><p>Compare the current kernel with a previous boot config. Add a known-good file with <code>--baseline</code>. Press <kbd>b</kbd> to see the boot entries Maize could read.</p>
+				<pre><code>bin/maize-tui review --tui</code></pre></div>
+			</article>
+			<article>
+				<h3>Check external drivers</h3>
+				<div><p>Use the exact kernel release, including your local suffix. Inspect the installed package records for drivers that may need a rebuild. From a rescue shell, add <code>--root /mnt/gentoo</code>.</p>
+				<pre><code>bin/maize review --module-release 7.3.9-gentoo --json</code></pre></div>
+			</article>
+			<article>
+				<h3>Prepare a fallback</h3>
+				<div><p>Preview a rescue initramfs with a trusted static <a href="https://github.com/airencracken/arise">Arise</a> binary. Use a working newc archive, raw or gzip-compressed. Leave out <code>--output</code> for a preview.</p>
+				<pre><code>bin/maize rescue --base working.cpio --arise ./arise</code></pre></div>
+			</article>
+		</div>
+	</section>
+	<section id="build" class="wrap build">
+		<div>
+			<p class="tag">From source / Development branch</p>
+			<h2>Build Maize</h2>
+			<p>Use Go 1.26 or newer, Git, and Make. The CLI works on its own. Add the terminal interface to explore changes with the keyboard.</p>
+			<a href="https://github.com/airencracken/maize/blob/master/README.md">Read the command guide ↗</a>
+		</div>
+		<div>
+			<pre><code>git clone https://github.com/airencracken/maize.git
+cd maize
+make build tui
+bin/maize-tui review --live --tui \
+  --kernel-tree /usr/src/linux \
+  --symbol BLK_DEV_NVME</code></pre>
+			<p>Use a trusted kernel tree. Live review runs Kconfig tools and may invoke Make. Press <kbd>m</kbd> to stage, <kbd>v</kbd> to see effects, and <kbd>u</kbd> in the list to undo.</p>
+			<p>Keep a working boot entry and test your image. Kconfig cannot prove a kernel will boot.</p>
+		</div>
+	</section>
+</main>
+<footer class="wrap">
+	<span>Maize / GPL-3.0-only</span>
+	<a href="https://github.com/airencracken/gentooling">Built with Gentooling ↗</a>
+</footer>
+</body>
+</html>
