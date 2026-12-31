@@ -64,7 +64,7 @@
 	</section>
 	<section class="guide" id="guide">
 		<div class="wrap">
-			<p class="tag">Field guide / 01–05</p>
+			<p class="tag">Field guide / 01–06</p>
 			<h2>Before the next reboot</h2>
 			<article>
 				<h3>Find the last good config</h3>
@@ -93,6 +93,11 @@
 				<div><p>From a rescue shell, mount the intended root read-only at <code>/mnt/gentoo</code>. Check the installed kernel files and boot entries without relying on the rescue host’s running kernel.</p>
 				<pre><code>bin/maize review --root /mnt/gentoo</code></pre></div>
 			</article>
+			<article>
+				<h3>Rehearse recovery</h3>
+				<div><p>In the 0.2.0 candidate, test a trial root in QEMU before you change the working boot entry. The snapshot rehearsal restores a missing program with Arise and boots a writable Btrfs snapshot of the repaired system.</p>
+				<p>Check nested subvolumes separately. The test gives <code>/home</code> its own snapshot. Guest confirmation covers the test hardware and startup checks only.</p></div>
+			</article>
 		</div>
 	</section>
 	<section id="build" class="wrap build">
@@ -118,6 +123,7 @@ bin/maize-tui review --live --tui \
 	<span>Maize / GPL-3.0-only</span>
 	<a href="https://airencracken.github.io/arise/">Arise · Packages and recovery ↗</a>
 	<a href="https://github.com/airencracken/gentooling">gentooling · Go libraries ↗</a>
+	<a href="https://github.com/airencracken/awaken">Awaken · Installation planning ↗</a>
 </footer>
 </body>
 </html>

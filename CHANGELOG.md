@@ -2,6 +2,11 @@
 
 ## v0.2.0 (candidate)
 
+- Include a static Btrfs tool and check built-in classic and thin LVM
+  snapshot drivers with [native rescue](README.md). The [snapshot rehearsal](docs/rehearsal.md#snapshot-recovery)
+  boots a trial copy after Arise restores a missing program. Nested home
+  data gets its own snapshot.
+
 - Include static cryptsetup and LVM tools in a native rescue image on
   request. Review the exact inputs and built-in driver checks in text,
   the terminal UI, or `maize.rescue/v3` JSON. Unlocking remains manual.
