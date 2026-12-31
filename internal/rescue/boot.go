@@ -18,6 +18,8 @@ import (
 // BootOptions describes the disk path from the outside in. Device always
 // identifies the outermost device, even when an encrypted PV contains the LV.
 type BootOptions struct {
+	CheckOnly                        bool
+	RootXFS, BootXFS                 string
 	Device, FS, Subvol, LV           string
 	BusyBox, Cryptsetup, LVM         string
 	Config, Output                   string
@@ -33,6 +35,9 @@ type BootTool struct {
 }
 
 type BootPlan struct {
+	CheckOnly    bool         `json:"check_only,omitempty"`
+	RootXFS      *XFSFormat   `json:"root_xfs,omitempty"`
+	BootXFS      *XFSFormat   `json:"boot_xfs,omitempty"`
 	Schema       string       `json:"schema"`
 	Device       string       `json:"device"`
 	FS           string       `json:"filesystem"`
@@ -43,6 +48,7 @@ type BootPlan struct {
 	Kernel       *KernelCheck `json:"kernel_check"`
 	Loader       string       `json:"loader,omitempty"`
 	Entry        string       `json:"entry,omitempty"`
+	LoaderRisk   string       `json:"loader_risk,omitempty"`
 	LoaderAdvice string       `json:"loader_advice,omitempty"`
 	Output       string       `json:"output,omitempty"`
 	Created      bool         `json:"created"`
@@ -57,7 +63,19 @@ var (
 )
 
 func (o BootOptions) validate() error {
-	if o.Config == "" || o.BusyBox == "" {
+	if o.CheckOnly {
+		if o.Config == "" {
+			return errors.New("supply --kernel-config FILE")
+		}
+		if o.Output != "" || o.BusyBox != "" || o.Linux != "" || o.Initrd != "" || o.Microcode != "" || o.LVM != "" || o.LV != "" || o.Cryptsetup != "" {
+			return errors.New("--check only checks the kernel and filesystems. Omit tool, volume mapping, boot entry, and output arguments")
+		}
+		switch o.Loader {
+		case "", "grub", "extlinux", "efi-stub", "systemd-boot":
+		default:
+			return errors.New("choose --loader grub, extlinux, systemd-boot, or efi-stub")
+		}
+	} else if o.Config == "" || o.BusyBox == "" {
 		return errors.New("supply --kernel-config FILE and --busybox FILE")
 	}
 	if !deviceName.MatchString(o.Device) && !deviceUUID.MatchString(o.Device) {
@@ -91,12 +109,24 @@ func PrepareBoot(ctx context.Context, o BootOptions) (*BootPlan, error) {
 	if driver == "" {
 		return nil, errors.New("choose --fs ext4, btrfs, xfs, or f2fs")
 	}
-	p := &BootPlan{Schema: "maize.boot/v1", Device: o.Device, FS: o.FS, Subvol: o.Subvol, Encrypted: o.Cryptsetup != "", LV: o.LV, Output: o.Output, Loader: o.Loader}
-	entry, err := p.loaderEntry(o)
+	p := &BootPlan{
+		Schema: "maize.boot/v1", CheckOnly: o.CheckOnly, Tools: []BootTool{},
+		Device: o.Device, FS: o.FS, Subvol: o.Subvol, Encrypted: o.Cryptsetup != "",
+		LV: o.LV, Output: o.Output, Loader: o.Loader,
+	}
+	var entry string
+	var err error
+	if !o.CheckOnly {
+		entry, err = p.loaderEntry(o)
+		if err != nil {
+			return nil, err
+		}
+	}
+	xfs, err := p.inspectXFS(o)
 	if err != nil {
 		return nil, err
 	}
-	required := []string{driver, "TMPFS"}
+	required := append([]string{driver, "TMPFS"}, xfs...)
 	// Only infer drivers whose device names identify the block layer.
 	// The transport, controller, and partition scheme still need review.
 	switch {
@@ -124,17 +154,12 @@ func PrepareBoot(ctx context.Context, o BootOptions) (*BootPlan, error) {
 	if err != nil {
 		return nil, err
 	}
+	p.checkLoader()
+	if o.CheckOnly {
+		return p, nil
+	}
 	if len(p.Kernel.Missing) == 0 {
 		p.Entry = entry
-		if p.Loader == "extlinux" {
-			p.LoaderAdvice = "Check that EXTLINUX can read the kernel and all images from its own filesystem. Paths start at the root of that filesystem."
-			if p.Encrypted || p.LV != "" {
-				p.LoaderAdvice += " Keep those files outside the LUKS or LVM layers that Maize opens later."
-			}
-			if p.FS == "xfs" {
-				p.LoaderAdvice += " CONFIG_XFS_FS=y covers the Linux root. If /boot is also on XFS, test the installed EXTLINUX version with that filesystem before switching defaults."
-			}
-		}
 	}
 	applets := []string{"sh", "mount", "sleep", "switch_root"}
 	if p.Encrypted {
@@ -289,7 +314,7 @@ exec /bin/busybox switch_root /newroot /sbin/init
 }
 
 func (p *BootPlan) Build(ctx context.Context) error {
-	if p.Created || p.Output == "" || p.Kernel == nil || len(p.Kernel.Missing) != 0 || len(p.Tools) == 0 {
+	if p.CheckOnly || p.Created || p.Output == "" || p.Kernel == nil || len(p.Kernel.Missing) != 0 || len(p.Tools) == 0 {
 		return errors.New("need a ready boot plan and a new output path")
 	}
 	err := fileutil.CreateAtomic(p.Output, func(w io.Writer) error {

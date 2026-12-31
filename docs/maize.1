@@ -70,6 +70,20 @@ checks the target config. Use trusted static tools and built-in drivers.
 For XFS, use
 .B --fs xfs
 and build CONFIG_XFS_FS into the target kernel.
+Check an XFS image without BusyBox or image creation.
+.RS
+.nf
+maize boot --check --kernel-config ./target.config \e
+  --device /dev/sda2 --fs xfs --root-xfs ./root.img
+.fi
+.RE
+A v4 root needs CONFIG_XFS_SUPPORT_V4=y.
+Add
+.B --loader extlinux --boot-xfs ./boot.img
+to check the loader filesystem separately.
+Only explicit XFS paths are probed. Use a block device or filesystem image.
+Keep these probes when building and drop
+.BR --check .
 Repeat
 .B --require-built-in SYMBOL
 for the controller and other dependencies.

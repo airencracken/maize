@@ -64,6 +64,66 @@ private file. The TUI asks for confirmation. The plain and JSON commands
 write when given an output path. Stage it on a filesystem supporting hard
 links and copy the verified image to a **new** location before testing.
 
+## Check XFS before rebooting
+
+Check the target kernel and filesystems without building an image. For
+example, the target boots from an XFS partition on /dev/sda1 and mounts
+/dev/sda2 as root. You have images of both partitions on your rescue host.
+
+```sh
+maize boot --check --kernel-config ./target.config --device /dev/sda2 \
+  --fs xfs --root-xfs ./root.img --loader extlinux --boot-xfs ./boot.img
+```
+
+- `--device` names the **target**. Maize never opens this argument to
+  inspect the host. Only the two explicit XFS paths are probed. Each can
+  be a block device or a filesystem image starting at byte zero.
+- `--root-xfs` checks what Linux must mount. A v4 root (`crc=0`) requires
+  `CONFIG_XFS_SUPPORT_V4=y`. ASCII case folding (`ascii-ci=1`) requires
+  `CONFIG_XFS_SUPPORT_ASCII_CI=y`. Maize withholds the image if a required
+  option is disabled or absent. Older kernels can predate these switches.
+  An absent symbol means support is unverified. Check the exact target tree.
+- `--boot-xfs` checks the volume holding the kernel and initramfs. Omit
+  it when those files live on another filesystem type. If both roles share
+  an XFS partition, supply its path twice. A loader warning alone leaves
+  the plan available. Keep a working entry and test from a console.
+- Use the same probes when building. Replace `--check` with
+  `--busybox ./busybox` and supply the entry paths. For LUKS or LVM use
+  the full plan below and pass the **already unlocked** filesystem or LV to
+  `--root-xfs`. An outer LUKS UUID identifies a different layer.
+- The check reads the primary superblock and verifies the v5 checksum.
+  It cannot verify all features, filesystem health, firmware access, or the
+  loader installed on disk. External logs and realtime devices are unsupported.
+
+Use `--json` for `root_xfs`, `boot_xfs`, and any `loader_risk`. Use
+`--tui` for the same findings in an interactive build. Exit 1 with
+`kernel_check.missing` means the target config needs attention. Invalid
+inputs produce a diagnostic on stderr.
+
+### EXTLINUX and small XFS directories
+
+For `syslinux_xfs_v4_ftype`, test that your loader can read a trial kernel
+and initramfs before changing defaults. Consider a separate, tested boot
+partition if lookup fails. Changing the Linux XFS driver cannot fix a
+failure that happens before the kernel loads.
+
+In the 6.04-pre1 and 6.04-pre3 sources, `xfs_dir2_local_find_entry` uses
+the inode version to skip a file type byte. XFS v4 can store that byte
+with a version 2 inode. On a small directory stored inside the inode
+(shortform), both readers decoded inode 16777216 for a file at inode 131.
+Both read 131 on the v4 `ftype=0` and v5 `ftype=1` controls. This tests
+lookup in those sources. A different layout or a downstream patch can
+change the result.
+
+To retest, run as an unprivileged user with a trusted extracted Syslinux
+source tree, a C compiler, and a mkfs.xfs supporting v4. The script
+compiles the lookup through inode extraction, creates temporary filesystem
+images, and exits 1 on a mismatch. It never boots firmware.
+
+```sh
+python3 scripts/check-syslinux-xfs.py ./syslinux-6.04-pre3 /sbin/mkfs.xfs
+```
+
 ## Boot an XFS root
 
 Use `--fs xfs` for the root filesystem. For example, preview an EXTLINUX
@@ -141,7 +201,8 @@ python3 scripts/boot-root.py bin/maize ./firecracker ./vmlinux ./target.config \
   --mkfs-xfs /sbin/mkfs.xfs
 ```
 
-The test uses mkfs.xfs on a new temporary file. Use only `--mkfs-xfs`
+The test uses mkfs.xfs on a new temporary file. Add `--xfs-v4` to
+exercise a legacy root with `ftype=1` and a v4-capable kernel. Use only `--mkfs-xfs`
 with its path for plain XFS. Leave off all optional arguments for a plain
 ext4 test. Firecracker loads the kernel and initramfs directly. Firmware
 and bootloader execution require separate tests. F2FS still needs a guest run.

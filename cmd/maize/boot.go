@@ -19,6 +19,7 @@ func runBoot(args []string, out, stderr io.Writer) int {
 	f.Usage = func() {
 		fmt.Fprintln(stderr, `Preview normal boot from a single device
   maize boot --busybox ./busybox --kernel-config ./target.config --device /dev/sda2 --fs ext4
+  maize boot --check --kernel-config ./target.config --device /dev/vda --fs xfs --root-xfs ./root.img
   Add --loader grub --linux /vmlinuz --initrd /boot.cpio to preview an entry.
   For LUKS use --cryptsetup FILE with the outer device. Enter the passphrase only at boot.
 
@@ -26,8 +27,11 @@ Use trusted static tools and built-in drivers. Keep a separate working boot entr
 Only --output creates an image. Maize never installs the previewed entry.`)
 		f.PrintDefaults()
 	}
+	f.BoolVar(&o.CheckOnly, "check", false, "check the target kernel and filesystems only, without tools or image creation")
+	f.StringVar(&o.RootXFS, "root-xfs", "", "inspect the inner XFS root device or image read-only")
+	f.StringVar(&o.BootXFS, "boot-xfs", "", "inspect the XFS volume containing loader files (use with --loader)")
 	f.StringVar(&o.Config, "kernel-config", "", "target kernel config (required)")
-	f.StringVar(&o.BusyBox, "busybox", "", "trusted static BusyBox executable (required)")
+	f.StringVar(&o.BusyBox, "busybox", "", "trusted static BusyBox executable (except with --check)")
 	f.StringVar(&o.Device, "device", "", "outer disk partition /dev/DEVICE or UUID=... (required)")
 	f.StringVar(&o.FS, "fs", "", "root filesystem ext4, btrfs, xfs, or f2fs (required)")
 	f.StringVar(&o.Subvol, "subvol", "", "relative Btrfs subvolume path")
@@ -95,7 +99,9 @@ Only --output creates an image. Maize never installs the previewed entry.`)
 
 func bootText(p *rescue.BootPlan) string {
 	var b strings.Builder
-	if p.Created {
+	if p.CheckOnly {
+		fmt.Fprintln(&b, "Boot compatibility check")
+	} else if p.Created {
 		fmt.Fprintf(&b, "Created %s (%d bytes)\n", safe(p.Output), p.Bytes)
 	} else {
 		fmt.Fprintln(&b, "Normal boot preview")
@@ -110,11 +116,23 @@ func bootText(p *rescue.BootPlan) string {
 	if p.LV != "" {
 		fmt.Fprintln(&b, "  Activate "+p.LV)
 	}
-	fmt.Fprint(&b, "  Mount "+p.FS+" read-only")
-	if p.Subvol != "" {
-		fmt.Fprint(&b, " at subvolume "+p.Subvol)
+	if p.CheckOnly {
+		fmt.Fprintln(&b, "  Target filesystem  "+p.FS)
+	} else {
+		fmt.Fprint(&b, "  Mount "+p.FS+" read-only")
+		if p.Subvol != "" {
+			fmt.Fprint(&b, " at subvolume "+p.Subvol)
+		}
+		fmt.Fprintln(&b, " and start /sbin/init")
 	}
-	fmt.Fprintln(&b, " and start /sbin/init")
+	if p.FS == "xfs" && p.RootXFS == nil {
+		fmt.Fprintln(&b, "Root XFS format unchecked. Use --root-xfs DEVICE or IMAGE to check it.")
+	}
+	writeXFS(&b, "Root", p.RootXFS)
+	writeXFS(&b, "Boot files", p.BootXFS)
+	if p.LoaderAdvice != "" {
+		fmt.Fprintln(&b, p.LoaderAdvice)
+	}
 	fmt.Fprintln(&b, "Kernel  "+safe(p.Kernel.Path))
 	fmt.Fprintln(&b, "  Required  "+strings.Join(p.Kernel.Required, ", "))
 	for _, t := range p.Tools {
@@ -122,14 +140,23 @@ func bootText(p *rescue.BootPlan) string {
 	}
 	fmt.Fprintln(&b, "Check built-in storage drivers. No firmware or modules are added. Keep your working boot entry.")
 	if len(p.Kernel.Missing) > 0 {
-		fmt.Fprintln(&b, "Image withheld. Build these kernel options in (=y) and check again.")
+		if p.CheckOnly {
+			fmt.Fprintln(&b, "Kernel requirements unmet.")
+		} else {
+			fmt.Fprintln(&b, "Image withheld. Build these kernel options in (=y) and check again.")
+		}
 		for _, s := range p.Kernel.Missing {
 			fmt.Fprintln(&b, "  "+s)
+			switch {
+			case strings.HasPrefix(s, "CONFIG_XFS_SUPPORT_V4=") && p.RootXFS != nil && p.RootXFS.Version == 4:
+				fmt.Fprintln(&b, "    XFS v4 (crc=0) needs legacy support. Check for CONFIG_XFS_SUPPORT_V4=y or use a kernel known to mount this root.")
+			case strings.HasPrefix(s, "CONFIG_XFS_SUPPORT_ASCII_CI=") && p.RootXFS != nil && p.RootXFS.CaseInsensitive:
+				fmt.Fprintln(&b, "    This root uses deprecated ASCII case folding. Check the target kernel's XFS compatibility options.")
+			}
 		}
+	} else if p.CheckOnly {
+		fmt.Fprintln(&b, "Required kernel settings found. Loader access and boot remain untested.")
 	} else {
-		if p.LoaderAdvice != "" {
-			fmt.Fprintln(&b, p.LoaderAdvice)
-		}
 		if p.Entry != "" {
 			fmt.Fprintf(&b, "\n%s preview only. No boot settings changed.\n%s\n", p.Loader, p.Entry)
 		}
@@ -138,4 +165,19 @@ func bootText(p *rescue.BootPlan) string {
 		}
 	}
 	return b.String()
+}
+
+func writeXFS(b *strings.Builder, role string, x *rescue.XFSFormat) {
+	if x == nil {
+		return
+	}
+	bit := func(v bool) int {
+		if v {
+			return 1
+		}
+		return 0
+	}
+	fmt.Fprintf(b, "%s  XFS v%d  %s\n", role, x.Version, safe(x.Path))
+	fmt.Fprintf(b, "  crc=%d ftype=%d ascii-ci=%d reflink=%d bigtime=%d block=%d sector=%d\n",
+		bit(x.Version == 5), bit(x.FType), bit(x.CaseInsensitive), bit(x.Reflink), bit(x.Bigtime), x.BlockSize, x.SectorSize)
 }

@@ -206,6 +206,15 @@ maize boot --busybox ./busybox --kernel-config ./target.config \
   --loader grub --linux /vmlinuz --initrd /boot.cpio --json
 ```
 
+Check an XFS root and the volume holding the kernel independently.
+This [read-only check](docs/boot.md#check-xfs-before-rebooting) also
+supports `--json` and `--tui`.
+
+```sh
+maize boot --check --kernel-config ./target.config --device /dev/sda2 \
+  --fs xfs --root-xfs ./root.img --loader extlinux --boot-xfs ./boot.img
+```
+
 ## Build a rescue image
 
 ### Standalone Maize shell

@@ -2,6 +2,10 @@
 
 ## v0.2.0 (candidate)
 
+- Check XFS root and boot volumes separately with `maize boot --check`.
+  Catch missing v4 and ASCII case folding support before image creation.
+  Warn about EXTLINUX lookup on v4 filesystems with file types enabled.
+
 - Recommend the XFS driver when xfsprogs is installed. Preserve built-in
   support. Test XFS boot by device and UUID, on LVM, on LUKS2, and on LVM
   inside LUKS2. Verify a writable remount after the read-only handoff.

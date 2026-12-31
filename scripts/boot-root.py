@@ -67,7 +67,7 @@ def guest(a, wd, image, disk, source=None, unlock=False, reject=False, expected=
 				proc.kill()
 
 
-def xfs_root(mkfs, tree):
+def xfs_root(mkfs, tree, v4):
 	# Populate a regular file with mkfs.xfs's prototype syntax. Use only
 	# fixed, relative filenames inside the prototype, even if TMPDIR has spaces.
 	proto = tree.parent / "xfs.proto"
@@ -89,7 +89,8 @@ sys d--755 0 0 $
 run d--755 0 0 $
 $
 """)
-	subprocess.run([mkfs, "-q", "-m", "uuid=" + TEST_UUID, "-p", "../xfs.proto", "../data.img"],
+	features = ["-m", "crc=0,uuid=" + TEST_UUID, "-n", "ftype=1"] if v4 else ["-m", "uuid=" + TEST_UUID]
+	subprocess.run([mkfs, "-q", *features, "-p", "../xfs.proto", "../data.img"],
 		cwd=tree, check=True)
 
 
@@ -123,7 +124,7 @@ fi
 		# Modern mkfs.xfs requires a filesystem larger than 300 MiB.
 		f.truncate((352 if a.mkfs_xfs else 160) << 20)
 	if a.mkfs_xfs:
-		xfs_root(a.mkfs_xfs, tree)
+		xfs_root(a.mkfs_xfs, tree, a.xfs_v4)
 	elif a.mkfs_btrfs:
 		subprocess.run([a.mkfs_btrfs, "-q", "-U", TEST_UUID, "-r", tree, disk], check=True)
 	else:
@@ -198,6 +199,8 @@ reboot -f
 
 def test(a, wd):
 	a.fs = "xfs" if a.mkfs_xfs else "btrfs" if a.mkfs_btrfs else "ext4"
+	if a.xfs_v4 and not a.mkfs_xfs:
+		raise ValueError("--xfs-v4 requires --mkfs-xfs")
 	if a.uuid and a.lvm and not a.cryptsetup:
 		raise ValueError("test UUID is only assigned to filesystems and LUKS")
 	source = disk = rootfs(a, wd)
@@ -205,6 +208,8 @@ def test(a, wd):
 	cmd = [a.maize, "boot", "--kernel-config", a.config, "--busybox", a.busybox,
 		"--device", ("UUID="+TEST_UUID if a.uuid else "/dev/vda"), "--require-built-in", "VIRTIO_BLK", "--output", image,
 		"--fs", a.fs]
+	if a.mkfs_xfs:
+		cmd += ["--root-xfs", source]
 	if a.mkfs_btrfs:
 		cmd += ["--subvol", "@root"]
 	if a.cryptsetup:
@@ -224,6 +229,7 @@ def test(a, wd):
 
 if __name__ == "__main__":
 	parser = argparse.ArgumentParser(description=__doc__)
+	parser.add_argument("--xfs-v4", action="store_true", help="create a legacy crc=0,ftype=1 XFS root")
 	parser.add_argument("--uuid", action="store_true", help="select outer LUKS or filesystem by UUID")
 	fs = parser.add_mutually_exclusive_group()
 	for key in ("--mkfs-btrfs", "--mkfs-xfs"):

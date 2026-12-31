@@ -88,6 +88,18 @@ maize boot --busybox ./busybox --kernel-config ./target.config \
 
 For an XFS root, use @option{--fs xfs} without @option{--subvol}.
 The target kernel needs @code{CONFIG_XFS_FS=y}.
+Check a root image and a separate XFS boot partition without BusyBox.
+
+@example
+maize boot --check --kernel-config ./target.config --device /dev/sda2 \
+  --fs xfs --root-xfs ./root.img --loader extlinux --boot-xfs ./boot.img
+@end example
+
+The probes read only the named images or block devices. Supply both paths
+even if they refer to one partition. A v4 root requires
+@code{CONFIG_XFS_SUPPORT_V4=y}. A loader warning concerns file access
+before Linux runs. Test the trial entry before changing defaults.
+Use the same probes when building, without @option{--check}.
 
 Add @option{--cryptsetup FILE} for LUKS or @option{--lvm FILE --lv VG/LV}
 for a single physical volume.  Supply the outer device.  The root mounts

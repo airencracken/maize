@@ -54,7 +54,6 @@
     },
     "tools": {
       "type": "array",
-      "minItems": 1,
       "maxItems": 3,
       "items": {
         "type": "object",
@@ -137,6 +136,124 @@
     "image_bytes": {
       "type": "integer",
       "minimum": 1
+    },
+    "root_xfs": {
+      "$ref": "#/$defs/xfs"
+    },
+    "boot_xfs": {
+      "$ref": "#/$defs/xfs"
+    },
+    "check_only": {
+      "const": true
+    },
+    "loader_risk": {
+      "const": "syslinux_xfs_v4_ftype"
     }
-  }
+  },
+  "$defs": {
+    "xfs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "version",
+        "block_size",
+        "sector_size",
+        "ftype",
+        "ascii_ci",
+        "reflink",
+        "bigtime"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "enum": [
+            4,
+            5
+          ]
+        },
+        "block_size": {
+          "type": "integer",
+          "minimum": 512,
+          "maximum": 65536
+        },
+        "sector_size": {
+          "type": "integer",
+          "minimum": 512,
+          "maximum": 32768
+        },
+        "ftype": {
+          "type": "boolean"
+        },
+        "ascii_ci": {
+          "type": "boolean"
+        },
+        "reflink": {
+          "type": "boolean"
+        },
+        "bigtime": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  "dependentRequired": {
+    "boot_xfs": [
+      "loader"
+    ],
+    "loader_risk": [
+      "boot_xfs",
+      "loader_advice"
+    ]
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "check_only"
+        ]
+      },
+      "then": {
+        "properties": {
+          "created": {
+            "const": false
+          },
+          "tools": {
+            "maxItems": 0
+          },
+          "entry": false,
+          "output": false,
+          "image_bytes": false,
+          "luks": {
+            "const": false
+          },
+          "logical_volume": false
+        }
+      },
+      "else": {
+        "properties": {
+          "tools": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "root_xfs"
+        ]
+      },
+      "then": {
+        "properties": {
+          "filesystem": {
+            "const": "xfs"
+          }
+        }
+      }
+    }
+  ]
 }
