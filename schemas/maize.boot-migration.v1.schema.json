@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/airencracken/maize/schemas/maize.boot-migration.v1.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "from",
+    "read_only",
+    "luks",
+    "review",
+    "blockers"
+  ],
+  "properties": {
+    "schema": {
+      "const": "maize.boot-migration/v1"
+    },
+    "from": {
+      "enum": [
+        "dracut",
+        "genkernel"
+      ]
+    },
+    "read_only": {
+      "const": true
+    },
+    "root": {
+      "type": "string"
+    },
+    "outer_device": {
+      "type": "string"
+    },
+    "filesystem": {
+      "enum": [
+        "btrfs",
+        "ext4",
+        "f2fs",
+        "xfs"
+      ]
+    },
+    "luks": {
+      "type": "boolean"
+    },
+    "logical_volume": {
+      "type": "string"
+    },
+    "subvolume": {
+      "type": "string"
+    },
+    "kernel_check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "required",
+        "missing"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "required": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "missing": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "drivers_to_review": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "required_builtins": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "review": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "blockers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "boot_template_argv": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "stage_template_argv": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "suggested_kconfig": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^CONFIG_[A-Za-z0-9_]+=y$"
+      },
+      "uniqueItems": true
+    }
+  },
+  "if": {
+    "properties": {
+      "blockers": {
+        "minItems": 1
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "boot_template_argv": false,
+      "stage_template_argv": false
+    }
+  },
+  "else": {
+    "required": [
+      "boot_template_argv",
+      "outer_device",
+      "filesystem",
+      "required_builtins"
+    ]
+  }
+}

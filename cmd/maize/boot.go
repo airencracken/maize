@@ -14,11 +14,15 @@ import (
 )
 
 func runBoot(args []string, out, stderr io.Writer) int {
+	if len(args) > 0 && args[0] == "migrate" {
+		return runBootMigration(args[1:], out, stderr)
+	}
 	var o rescue.BootOptions
 	f := flag.NewFlagSet("maize boot", flag.ContinueOnError)
 	f.SetOutput(stderr)
 	f.Usage = func() {
 		fmt.Fprintln(stderr, `Preview normal boot from a single device
+  maize boot migrate --from dracut --cmdline /proc/cmdline --config ./dracut.conf
   maize boot --busybox ./busybox --kernel-config ./target.config --device /dev/sda2 --fs ext4
   maize boot --check --kernel-config ./target.config --device /dev/vda --fs xfs --root-xfs ./root.img
   maize boot --verify --firmware ./bios.bin --boot-iso ./boot.iso --root-disk ./root.img

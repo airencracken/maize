@@ -124,25 +124,7 @@ func PrepareBoot(ctx context.Context, o BootOptions) (*BootPlan, error) {
 	if err != nil {
 		return nil, err
 	}
-	required := append([]string{driver, "TMPFS"}, xfs...)
-	// Only infer drivers whose device names identify the block layer.
-	// The transport, controller, and partition scheme still need review.
-	switch {
-	case strings.HasPrefix(o.Device, "/dev/vd"):
-		required = append(required, "VIRTIO_BLK")
-	case strings.HasPrefix(o.Device, "/dev/nvme"):
-		required = append(required, "BLK_DEV_NVME")
-	case strings.HasPrefix(o.Device, "/dev/sd"):
-		required = append(required, "BLK_DEV_SD")
-	case strings.HasPrefix(o.Device, "/dev/mmcblk"):
-		required = append(required, "MMC_BLOCK")
-	case strings.HasPrefix(o.Device, "/dev/xvd"):
-		required = append(required, "XEN_BLKDEV_FRONTEND")
-	}
-	required = append(required, storageRequirements(p.Encrypted, p.LV != "")...)
-	if o.Loader == "efi-stub" || o.Loader == "systemd-boot" {
-		required = append(required, "EFI_STUB")
-	}
+	required := bootRequirements(o, driver, xfs)
 	p.Kernel, err = CheckKernel(ctx, o.Config, append(required, o.Require...))
 	if err != nil {
 		return nil, err
@@ -174,6 +156,29 @@ func PrepareBoot(ctx context.Context, o BootOptions) (*BootPlan, error) {
 	}
 	p.Tools = append([]BootTool{{Name: "busybox", Path: o.BusyBox, Digest: digest(shell), data: shell}}, tools...)
 	return p, nil
+}
+
+func bootRequirements(o BootOptions, driver string, xfs []string) []string {
+	required := append([]string{driver, "TMPFS"}, xfs...)
+	// Only infer drivers whose device names identify the block layer.
+	// The transport, controller, and partition scheme still need review.
+	switch {
+	case strings.HasPrefix(o.Device, "/dev/vd"):
+		required = append(required, "VIRTIO_BLK")
+	case strings.HasPrefix(o.Device, "/dev/nvme"):
+		required = append(required, "BLK_DEV_NVME")
+	case strings.HasPrefix(o.Device, "/dev/sd"):
+		required = append(required, "BLK_DEV_SD")
+	case strings.HasPrefix(o.Device, "/dev/mmcblk"):
+		required = append(required, "MMC_BLOCK")
+	case strings.HasPrefix(o.Device, "/dev/xvd"):
+		required = append(required, "XEN_BLKDEV_FRONTEND")
+	}
+	required = append(required, storageRequirements(o.Cryptsetup != "", o.LV != "")...)
+	if o.Loader == "efi-stub" || o.Loader == "systemd-boot" {
+		required = append(required, "EFI_STUB")
+	}
+	return required
 }
 
 func (p *BootPlan) root() string {

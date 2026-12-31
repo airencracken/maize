@@ -20,6 +20,16 @@ _maize()
 	fi
 
 	case "$prev" in
+		--from)
+			COMPREPLY=( $(compgen -W "dracut genkernel" -- "$cur") )
+			return
+			;;
+		--storage)
+			if [[ $command == boot ]]; then
+				COMPREPLY=( $(compgen -W "plain luks lvm luks-lvm" -- "$cur") )
+				return
+			fi
+			;;
 		--fs)
 			COMPREPLY=( $(compgen -W "ext4 btrfs xfs f2fs" -- "$cur") )
 			return
@@ -48,7 +58,7 @@ _maize()
 			COMPREPLY=( $(compgen -W "classic thin both" -- "$cur") )
 			return
 			;;
-		--watch-log|--initramfs|--boot-disk|--boot-iso|--root-disk|--firmware|--root-xfs|--boot-xfs|--busybox|--btrfs|--lvm|--cryptsetup|--baseline|--history|--reference|--kernel-config|--native|--base|--arise|--config|--old-kconfig|--new-kconfig|--old-config|--new-config|--output)
+		--cmdline|--watch-log|--initramfs|--boot-disk|--boot-iso|--root-disk|--firmware|--root-xfs|--boot-xfs|--busybox|--btrfs|--lvm|--cryptsetup|--baseline|--history|--reference|--kernel-config|--native|--base|--arise|--config|--old-kconfig|--new-kconfig|--old-config|--new-config|--output)
 			COMPREPLY=( $(compgen -f -- "$cur") )
 			return
 			;;
@@ -78,7 +88,11 @@ _maize()
 			COMPREPLY=( $(compgen -W "--root --config --baseline --reference --history --module-release --storage --initramfs --unobserved --watch-log --evidence --live --set --kernel-tree --symbol --all --verbose --take --output --tui --json --format --help" -- "$cur") )
 			;;
 		boot)
-			COMPREPLY=( $(compgen -W "--verify --boot-disk --boot-iso --root-disk --firmware --timeout --tcg --expect --check --root-xfs --boot-xfs --kernel-config --busybox --device --fs --subvol --cryptsetup --lv --lvm --loader --linux --initrd --microcode --require-built-in --output --json --tui --help" -- "$cur") )
+			if [[ ${COMP_WORDS[2]} == migrate ]]; then
+				COMPREPLY=( $(compgen -W "--from --config --cmdline --kernel-config --device --storage --lv --fs --subvol --json --tui --help" -- "$cur") )
+				return
+			fi
+			COMPREPLY=( $(compgen -W "migrate --verify --boot-disk --boot-iso --root-disk --firmware --timeout --tcg --expect --check --root-xfs --boot-xfs --kernel-config --busybox --device --fs --subvol --cryptsetup --lv --lvm --loader --linux --initrd --microcode --require-built-in --output --json --tui --help" -- "$cur") )
 			;;
 		rescue)
 			COMPREPLY=( $(compgen -W "--native --cryptsetup --btrfs --lvm --lvm-snapshots --kernel-config --require-built-in --base --genkernel --dracut --arise --output --tui --json --format --help" -- "$cur") )

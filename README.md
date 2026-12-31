@@ -296,6 +296,34 @@ module compatibility, and initramfs before switching. On the target system,
 select the intended kernel and use `arise --pretend @module-rebuild` to
 preview the full external module set.
 
+## Move from dracut or genkernel
+
+Review one working boot entry before trying Maize. On a rescue system,
+supply a saved kernel command line from the target. The running
+`/proc/cmdline` describes the rescue medium.
+
+```sh
+maize boot migrate --from dracut --cmdline ./saved-cmdline --config ./dracut.conf --json
+maize boot migrate --from genkernel --config /etc/genkernel.conf --cmdline /proc/cmdline --fs xfs --kernel-config ./target.config --tui
+```
+
+Repeat `--config` in load order for literal assignments. Maize never sources
+them. It reads only the evidence you name. Compare the actual initramfs
+with `maize review --storage --initramfs FILE` for extra drivers and tools.
+Confirm firmware, keymaps, key handling, and hooks separately.
+
+For LUKS, supply the outer UUID. For plain LVM, supply the physical partition
+with `--device /dev/nvme0n1p3`. Use `--lv vg0/root` to name the root volume.
+If generator settings include unused storage tools, confirm the actual layout
+with `--storage plain|luks|lvm|luks-lvm`. Conflicting evidence or a missing
+built-in blocks the preview commands. Check the `suggested_kconfig` changes
+against the target tree and run the preview again with the resulting
+configuration. Exit status 1 indicates blockers or a
+read failure. JSON reports use `maize.boot-migration/v1`.
+
+Replace the uppercase paths in the suggested commands before previewing.
+No boot files are changed. Keep a known-good boot entry and test separately.
+
 ## Build a normal boot image
 
 Use `maize boot` to preview an initramfs for a specific root device. The

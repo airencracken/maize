@@ -10,6 +10,10 @@ import (
 	"github.com/airencracken/maize/internal/kernel"
 )
 
+func baseKernelRequirements() []string {
+	return []string{"BLK_DEV_INITRD", "BINFMT_ELF", "BINFMT_SCRIPT", "DEVTMPFS", "PROC_FS", "SYSFS", "TTY"}
+}
+
 // Check only explicitly supplied configuration. A rescue host may have a
 // different architecture, disk controller, and filesystem from the target.
 type KernelCheck struct {
@@ -37,7 +41,7 @@ func CheckKernel(ctx context.Context, path string, extra []string) (*KernelCheck
 	}
 	result := &KernelCheck{Path: path, Missing: []string{}}
 	seen := map[kernel.Symbol]bool{}
-	required := []string{"BLK_DEV_INITRD", "BINFMT_ELF", "BINFMT_SCRIPT", "DEVTMPFS", "PROC_FS", "SYSFS", "TTY"}
+	required := baseKernelRequirements()
 	for _, raw := range append(required, extra...) {
 		name, err := kernel.ParseSymbol(raw)
 		if err != nil {

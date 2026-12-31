@@ -158,6 +158,21 @@ Other loaders are extlinux, systemd-boot, and efi-stub.
 Use --json or --tui for review. Add --output FILE to create a new image.
 Keep a separate working boot entry. No modules or firmware are added.
 .TP
+.B boot migrate
+Preview a move from dracut or genkernel without executing configuration
+or changing boot files.
+.nf
+maize boot migrate --from dracut --cmdline ./saved-cmdline \e
+  --config ./dracut.conf --kernel-config ./target.config
+maize boot migrate --from genkernel --cmdline /proc/cmdline \e
+  --config /etc/genkernel.conf --fs xfs --json
+.fi
+Repeat --config in load order. Use the target's kernel command line.
+Confirm --storage plain, luks, lvm, or luks-lvm if ambiguous.
+Supply --device for the outer partition and --lv VG/LV for LVM.
+Check the drivers, firmware, and suggested commands before using them.
+Use --tui for interactive review. Blockers cause exit status 1.
+.TP
 .B boot --verify
 Rehearse trusted x86-64 test media in QEMU with temporary disk writes.
 .RS

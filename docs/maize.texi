@@ -151,6 +151,24 @@ with @option{--require-built-in SYMBOL}.  No modules or firmware are added.
 Use @option{--json} or @option{--tui} to review the plan and
 @option{--output FILE} to create a new image.
 
+@subheading Move from dracut or genkernel
+Review a saved kernel command line and optional generator settings.
+Use @file{/proc/cmdline} only on the target system. Repeat @option{--config}
+in load order. Maize reads literal assignments and leaves boot files alone.
+
+@example
+maize boot migrate --from dracut --cmdline ./saved-cmdline \
+  --config ./dracut.conf --kernel-config ./target.config
+maize boot migrate --from genkernel --cmdline /proc/cmdline \
+  --config /etc/genkernel.conf --fs xfs --tui
+@end example
+
+Use @option{--device} for the outer partition and @option{--lv VG/LV}
+for LVM. Confirm @option{--storage} as plain, luks, lvm, or luks-lvm
+if needed. Review the required built-ins, firmware, and hooks separately.
+Blockers suppress preview commands and return status 1. Use @option{--json}
+for a machine-readable report.
+
 @subheading Rehearse a boot
 
 Boot trusted x86-64 test media in QEMU with disposable disk writes.

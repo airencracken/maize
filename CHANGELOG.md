@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Preview a move from dracut or genkernel with `maize boot migrate`. Review
+  the root stack, required built-ins, and suggested preview commands in text,
+  JSON, or the TUI. Existing boot files stay untouched.
+
 - Watch PCI and USB devices with `maize watch`. Find possible drivers using
   another kernel's module aliases and check the running Kconfig value.
 - Review unobserved driver modules with `review --unobserved`. Supply a saved
