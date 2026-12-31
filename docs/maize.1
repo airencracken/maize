@@ -50,6 +50,14 @@ Include local suffixes. Press b in the terminal view or inspect
 .B modules.packages
 in JSON. A matching record does not establish loadability or initramfs coverage.
 .PP
+Use
+.B maize review --evidence --kernel-tree /usr/src/linux --symbol bubblewrap
+to find options by package, device, driver, or symbol.
+Press e to focus on matched options and b for coverage.
+Live editing includes these checks.
+Driver matches are suggestions based on literal object rules.
+A mounted root skips the running machine's devices and kernel settings.
+.PP
 To simulate a change, use
 .BR "maize review --live --kernel-tree /usr/src/linux --set BLK_DEV_NVME=m" .
 Use a trusted tree because this executes Kconfig tools and may invoke make.

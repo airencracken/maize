@@ -137,3 +137,21 @@ func TestNormalBootConfirmation(t *testing.T) {
 		t.Fatal("ready image was not confirmed")
 	}
 }
+
+func TestEvidenceKeys(t *testing.T) {
+	d := desk{hasEvidence: true, plain: true, width: 100, height: 26, report: &review.Report{
+		Sources: []review.Source{{ID: "target"}}, Rows: []review.Row{
+			{Symbol: "CONFIG_A", Change: "changed"},
+			{Symbol: "CONFIG_B", Change: "same", Running: "y", Evidence: []review.Evidence{{Kind: "device", Detail: "Renoir", Source: "Kbuild:2"}}},
+		},
+	}}
+	d.filter()
+	d.Update(tea.KeyPressMsg{Code: 'e', Text: "e"})
+	if len(d.items) != 1 || d.items[0] != 1 || !strings.Contains(d.render(), "Renoir") || !strings.Contains(d.render(), "Running kernel") {
+		t.Fatal(d.render())
+	}
+	d.Update(tea.KeyPressMsg{Code: 'a', Text: "a"})
+	if len(d.items) != 2 {
+		t.Fatal(d.render())
+	}
+}

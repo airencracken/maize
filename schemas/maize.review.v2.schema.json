@@ -17,6 +17,17 @@
         }
       }
     },
+    "coverage": {
+      "type": "object", "additionalProperties": false,
+      "required": ["target_release", "installed", "observed_drivers", "matched_drivers"],
+      "properties": {
+        "target_release": {"type": "string"}, "running_release": {"type": "string"},
+        "running_config": {"type": "string"}, "installed": {"type": "integer", "minimum": 0},
+        "unmatched": {"$ref": "#/$defs/strings"},
+        "observed_drivers": {"type": "integer", "minimum": 0},
+        "matched_drivers": {"type": "integer", "minimum": 0}
+      }
+    },
     "modules": {
       "type": "object", "additionalProperties": false, "required": ["release", "packages"],
       "properties": {
@@ -55,6 +66,18 @@
           "change": {"enum": ["disabled", "modular", "missing", "changed", "new", "history", "same"]},
           "values": {"type": "object", "propertyNames": {"$ref": "#/$defs/source"}, "additionalProperties": {"type": "string"}},
           "prompt": {"type": "string"}, "help": {"type": "string"},
+          "target_select_rules": {"$ref": "#/$defs/strings"},
+          "running": {"type": "string"},
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object", "required": ["kind", "detail", "source"], "additionalProperties": false,
+              "properties": {
+                "kind": {"enum": ["device", "module", "package"]},
+                "detail": {"type": "string"}, "source": {"type": "string"}
+              }
+            }
+          },
           "location": {"type": "string"}, "depends": {"$ref": "#/$defs/strings"}
         }
       }

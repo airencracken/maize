@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Search kernel options by device, driver, or package with `review --evidence`.
+  Live editing flags changes to potential drivers, including indirect changes.
+
 ## v0.2.0
 
 - Include a static Btrfs tool and check built-in classic and thin LVM

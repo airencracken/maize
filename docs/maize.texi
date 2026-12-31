@@ -40,6 +40,12 @@ compare a saved kernel with the current configuration.  Use @option{--config}
 to review a proposal against the running configuration.  Choose a different
 original with @option{--baseline}, a binary kernel config with
 @option{--reference}, and saved copies with repeated @option{--history}.
+Search by package, PCI model, or driver with
+@code{maize review --evidence --kernel-tree /usr/src/linux --symbol nvme}.
+Press @kbd{e} for options with evidence and @kbd{b} to check coverage.
+Live editing includes these checks. Driver matches are candidates.
+A mounted root skips host hardware and running settings.
+
 Supply @option{--kernel-tree} for explanatory Kconfig help.
 
 Press @kbd{/} to search, @kbd{h} or @kbd{l} to select a source,

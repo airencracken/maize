@@ -72,7 +72,7 @@ _maize()
 	local common="--color --config --format --help --procfs --repository --root --snapshot-consistency --sysfs --verbose"
 	case "$command" in
 		review)
-			COMPREPLY=( $(compgen -W "--root --config --baseline --reference --history --module-release --live --set --kernel-tree --symbol --all --verbose --take --output --tui --json --format --help" -- "$cur") )
+			COMPREPLY=( $(compgen -W "--root --config --baseline --reference --history --module-release --evidence --live --set --kernel-tree --symbol --all --verbose --take --output --tui --json --format --help" -- "$cur") )
 			;;
 		boot)
 			COMPREPLY=( $(compgen -W "--verify --boot-disk --boot-iso --root-disk --firmware --timeout --tcg --expect --check --root-xfs --boot-xfs --kernel-config --busybox --device --fs --subvol --cryptsetup --lv --lvm --loader --linux --initrd --microcode --require-built-in --output --json --tui --help" -- "$cur") )

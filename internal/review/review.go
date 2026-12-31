@@ -17,7 +17,7 @@ import (
 
 type Options struct {
 	ModuleRelease                           string
-	Live                                    bool
+	Live, Evidence                          bool
 	Root, Baseline, Config, Reference, Tree string
 	History                                 []string
 }
@@ -30,17 +30,22 @@ type Source struct {
 }
 
 type Row struct {
-	kind     kernel.SymbolType
-	Symbol   string            `json:"symbol"`
-	Change   string            `json:"change"`
-	Values   map[string]string `json:"values"`
-	Prompt   string            `json:"prompt,omitempty"`
-	Help     string            `json:"help,omitempty"`
-	Depends  []string          `json:"depends,omitempty"`
-	Location string            `json:"location,omitempty"`
+	Selectors []string   `json:"target_select_rules,omitempty"`
+	Running   string     `json:"running,omitempty"`
+	Evidence  []Evidence `json:"evidence,omitempty"`
+	kind      kernel.SymbolType
+	Symbol    string            `json:"symbol"`
+	Change    string            `json:"change"`
+	Values    map[string]string `json:"values"`
+	Prompt    string            `json:"prompt,omitempty"`
+	Help      string            `json:"help,omitempty"`
+	Depends   []string          `json:"depends,omitempty"`
+	Location  string            `json:"location,omitempty"`
 }
 
 type Report struct {
+	Coverage  *Coverage `json:"coverage,omitempty"`
+	snapshot  *snapshot
 	Modules   *ModuleReport `json:"modules,omitempty"`
 	selectors map[kernel.Symbol][]selector
 	depends   map[kernel.Symbol][]string
@@ -268,6 +273,11 @@ func Load(ctx context.Context, o Options) (*Report, error) {
 	if o.Live {
 		r.Schema = "maize.review/v2"
 	}
+	if o.Live || o.Evidence {
+		if err := r.collect(ctx, o, catalog); err != nil {
+			return nil, err
+		}
+	}
 	r.compare(catalog)
 	return r, ctx.Err()
 }
@@ -286,7 +296,7 @@ func (r *Report) compare(c kernel.Catalog) {
 			row.Values[s.ID] = e.State.ConfigValue()
 		}
 	}
-	if r.Schema == "maize.review/v2" {
+	if r.Schema == "maize.review/v2" || r.snapshot != nil {
 		r.selectors = map[kernel.Symbol][]selector{}
 		r.depends = map[kernel.Symbol][]string{}
 		for _, def := range c.Definitions() {
@@ -302,6 +312,13 @@ func (r *Report) compare(c kernel.Catalog) {
 			}
 			if rows[def.Symbol] == nil && (def.Type == kernel.TypeBool || def.Type == kernel.TypeTristate) {
 				rows[def.Symbol] = &Row{Symbol: def.Symbol.String(), Values: map[string]string{}}
+			}
+		}
+	}
+	if r.snapshot != nil {
+		for k := range r.snapshot.requirements {
+			if rows[k] == nil {
+				rows[k] = &Row{Symbol: k.String(), Values: map[string]string{}}
 			}
 		}
 	}
@@ -332,6 +349,11 @@ func (r *Report) compare(c kernel.Catalog) {
 			row.Prompt, row.Help, row.Depends = d.Prompt, d.Help, d.DependsOn
 			row.Location = fmt.Sprintf("%s:%d", d.Location.Path, d.Location.Line)
 		}
+		if r.snapshot != nil {
+			row.Selectors = selectRules(r.selectors[symbol], r.Sources[1].config)
+			row.Running = value(r.snapshot.running, symbol)
+			row.Evidence = r.snapshot.explain(symbol, row.kind)
+		}
 		r.Rows = append(r.Rows, *row)
 	}
 	order := []string{"disabled", "modular", "missing", "changed", "new", "history", "same"}
@@ -344,7 +366,16 @@ func (r *Report) compare(c kernel.Catalog) {
 }
 
 func (row Row) Matches(query string) bool {
-	return query == "" || strings.Contains(strings.ToLower(row.Symbol+" "+row.Prompt), strings.ToLower(query))
+	q := strings.ToLower(query)
+	if q == "" || strings.Contains(strings.ToLower(row.Symbol+" "+row.Prompt), q) {
+		return true
+	}
+	for _, e := range row.Evidence {
+		if strings.Contains(strings.ToLower(e.Detail+" "+e.Source), q) {
+			return true
+		}
+	}
+	return false
 }
 
 func (r *Report) Take(symbol, id string) error {

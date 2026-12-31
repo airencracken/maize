@@ -174,3 +174,17 @@ func TestModuleReleaseReview(t *testing.T) {
 		t.Fatal("reported partial inventory", out.String())
 	}
 }
+
+func TestEvidenceTextAndUsage(t *testing.T) {
+	var out, diag bytes.Buffer
+	if rc := runReview([]string{"--evidence"}, &out, &diag); rc != 2 || !strings.Contains(diag.String(), "--kernel-tree") {
+		t.Fatal(rc, diag.String())
+	}
+	row := review.Row{Symbol: "CONFIG_GPU", Running: "m", Evidence: []review.Evidence{{Kind: "device", Detail: "Renoir\x1b[H", Source: "drivers/Makefile:1"}}}
+	if err := printReview(&out, &review.Report{Rows: []review.Row{row}}, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out.String(), "\x1b") || !strings.Contains(out.String(), "Renoir") || !strings.Contains(out.String(), "drivers/Makefile:1") {
+		t.Fatal(out.String())
+	}
+}

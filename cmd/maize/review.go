@@ -40,13 +40,14 @@ func runReview(args []string, out, errOut io.Writer) int {
 		return nil
 	})
 	var history, takes, sets reviewArgs
+	f.BoolVar(&opts.Evidence, "evidence", false, "focus on devices, loaded modules, and installed packages (requires --kernel-tree)")
 	f.BoolVar(&opts.Live, "live", false, "execute trusted --kernel-tree Kconfig to preview staged changes")
 	f.Var(&sets, "set", "stage SYMBOL=y|m|n for --live (repeatable)")
 	f.Var(&history, "history", "additional saved configuration, repeatable in h1, h2 order")
 	f.Var(&takes, "take", "stage SYMBOL=base|ref|h1|... from a recorded value (repeatable)")
 	output := f.String("output", "", "create a new fragment from staged changes only")
 	all := f.Bool("all", false, "include unchanged symbols")
-	query := f.String("symbol", "", "filter by symbol or prompt")
+	query := f.String("symbol", "", "find a symbol, prompt, device, module, or package")
 	ui := f.Bool("tui", false, "review interactively (requires a tui build)")
 	format := f.String("format", "text", "text or json")
 	asJSON := f.Bool("json", false, "emit JSON (maize.review/v2 with --live)")
@@ -66,6 +67,10 @@ func runReview(args []string, out, errOut io.Writer) int {
 	}
 	if opts.Live && opts.Tree == "" || !opts.Live && len(sets) > 0 {
 		fmt.Fprintln(errOut, "Use --live --kernel-tree TRUSTED_TREE to evaluate edits. This executes kernel build tools.")
+		return 2
+	}
+	if opts.Evidence && opts.Tree == "" {
+		fmt.Fprintln(errOut, "Use --evidence with --kernel-tree DIR to match drivers and package rules.")
 		return 2
 	}
 	opts.History = history
@@ -132,7 +137,11 @@ func runReview(args []string, out, errOut io.Writer) int {
 		}
 		var rows = []review.Row{}
 		for _, row := range r.Rows {
-			if r.Pending[row.Symbol] != "" || (row.Matches(*query) && (*all || *query != "" || row.Change != "same")) {
+			include := row.Change != "same"
+			if opts.Evidence {
+				include = len(row.Evidence) > 0
+			}
+			if r.Pending[row.Symbol] != "" || (row.Matches(*query) && (*all || *query != "" || include)) {
 				rows = append(rows, row)
 			}
 		}
@@ -164,6 +173,19 @@ func writeFragment(r *review.Report, path string) error {
 
 func contextLines(r *review.Report) []string {
 	var lines []string
+	if c := r.Coverage; c != nil {
+		lines = append(lines, fmt.Sprintf("Target %s   %d installed packages", safe(c.TargetRelease), c.Installed))
+		if c.RunningConfig != "" {
+			lines = append(lines, "Running "+safe(c.RunningRelease)+"   "+safe(c.RunningConfig))
+		}
+		if c.Observed > 0 {
+			lines = append(lines, fmt.Sprintf("Matched %d of %d observed driver names. Unmatched options may still be needed.", c.Matched, c.Observed))
+			if len(c.Unmatched) > 0 {
+				lines = append(lines, "No unique match   "+safe(strings.Join(c.Unmatched, ", ")))
+			}
+		}
+		lines = append(lines, "")
+	}
 	if m := r.Modules; m != nil {
 		lines = append(lines, fmt.Sprintf("External modules for %s   %d packages", safe(m.Release), len(m.Packages)))
 		missing := false
@@ -216,6 +238,27 @@ func contextLines(r *review.Report) []string {
 	return lines
 }
 
+func evidenceLines(row review.Row) []string {
+	var lines []string
+	if row.Running != "" {
+		lines = append(lines, "Running kernel   "+safe(row.Running))
+	}
+	for _, rule := range row.Selectors {
+		lines = append(lines, "Target rule   "+safe(rule))
+	}
+	for _, e := range row.Evidence {
+		label := "Possible driver"
+		if e.Kind == "package" {
+			label = "Package policy"
+		}
+		lines = append(lines, label+"   "+safe(e.Detail))
+		if e.Source != "" && !strings.Contains(e.Detail, e.Source) {
+			lines = append(lines, "  "+safe(e.Source))
+		}
+	}
+	return lines
+}
+
 func printReview(w io.Writer, r *review.Report, verbose bool, output string) error {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Kernel review   %d matching symbols   %d staged\n\n%s\n\n", len(r.Rows), len(r.Pending), strings.Join(contextLines(r), "\n"))
@@ -245,6 +288,9 @@ func printReview(w io.Writer, r *review.Report, verbose bool, output string) err
 			fmt.Fprintf(&b, "  %-8s", safe(v))
 		}
 		b.WriteByte('\n')
+		for _, line := range evidenceLines(row) {
+			fmt.Fprintln(&b, " ", line)
+		}
 		if verbose && row.Location != "" {
 			fmt.Fprintf(&b, "  %s  %s\n", safe(row.Prompt), safe(row.Location))
 			if len(row.Depends) > 0 {
@@ -301,7 +347,11 @@ func effectLines(e review.Effect) []string {
 	}
 	lines := []string{line}
 	for _, hint := range e.Hints {
-		lines = append(lines, "  Check rule   "+safe(hint))
+		if strings.HasPrefix(hint, "Possible driver impact.") {
+			lines = append(lines, "  "+safe(hint))
+		} else {
+			lines = append(lines, "  Check rule   "+safe(hint))
+		}
 	}
 	if e.Boot != "" {
 		lines = append(lines, "  Early boot   "+e.Boot)

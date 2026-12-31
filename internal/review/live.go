@@ -51,7 +51,20 @@ type selector struct {
 	clause string
 }
 
+// Preserve the full clause. The source may be enabled while its "if"
+// condition is false, and only Kconfig can resolve the final value.
+func selectRules(selectors []selector, config kernel.Config) []string {
+	var rules []string
+	for _, sel := range selectors {
+		if v := value(config, sel.from); v == "y" || v == "m" {
+			rules = append(rules, fmt.Sprintf("%s=%s has select %s", sel.from, v, sel.clause))
+		}
+	}
+	return rules
+}
+
 type Simulator struct {
+	drivers        map[kernel.Symbol][]Evidence
 	selectors      map[kernel.Symbol][]selector
 	depends        map[kernel.Symbol][]string
 	session        *kernel.ValidationSession
@@ -68,7 +81,7 @@ func NewSimulator(ctx context.Context, r *Report, o Options) (*Simulator, error)
 	if err != nil {
 		return nil, err
 	}
-	s := &Simulator{selectors: r.selectors, depends: r.depends, session: session, target: r.Sources[1].config, requirements: make(map[kernel.Symbol][]recommend.Recommendation)}
+	s := &Simulator{selectors: r.selectors, depends: r.depends, session: session, target: r.Sources[1].config}
 	s.release, err = kernel.InstalledSourceRelease(o.Tree)
 	if err != nil {
 		session.Close()
@@ -80,15 +93,11 @@ func NewSimulator(ctx context.Context, r *Report, o Options) (*Simulator, error)
 		return nil, err
 	}
 	s.before = base.Config
-	inspection, err := app.InspectPackages(ctx, o.Root, s.release, s.before)
-	if err != nil {
-		s.evidence.Error = err.Error()
-	} else {
-		s.evidence = PackageEvidence{Available: true, Installed: inspection.InstalledCount, UnresolvedRules: len(inspection.DynamicKernelPolicy), RepositoryIssues: inspection.CandidateIssues}
-		for _, item := range inspection.Recommendations {
-			s.requirements[item.Symbol] = append(s.requirements[item.Symbol], item)
-		}
+	data := r.snapshot
+	if data == nil || data.release != s.release {
+		data = inspect(ctx, o.Root, s.release, s.before)
 	}
+	s.evidence, s.requirements, s.drivers = data.packages, data.requirements, data.drivers
 	return s, nil
 }
 
@@ -205,11 +214,12 @@ func (s *Simulator) compare(after kernel.Config, requests map[kernel.Symbol]kern
 				for _, expr := range s.depends[k] {
 					e.Hints = append(e.Hints, "depends on "+expr)
 				}
-				for _, sel := range s.selectors[k] {
-					if v := value(after, sel.from); v == "y" || v == "m" {
-						e.Hints = append(e.Hints, fmt.Sprintf("%s=%s has select %s", sel.from, v, sel.clause))
-					}
-				}
+				e.Hints = append(e.Hints, selectRules(s.selectors[k], after)...)
+			}
+		}
+		if old != next && (old == "y" || old == "m") && next != "y" {
+			for _, ev := range s.drivers[k] {
+				e.Hints = append(e.Hints, "Possible driver impact. "+ev.Detail+" ("+ev.Source+")")
 			}
 		}
 		for _, item := range s.requirements[k] {
@@ -236,7 +246,7 @@ func priority(e Effect) int {
 	if e.Boot != "" {
 		return 1
 	}
-	if len(e.Requirements) > 0 {
+	if len(e.Requirements) > 0 || len(e.Hints) > 0 {
 		return 2
 	}
 	if e.Requested != "" {

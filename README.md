@@ -147,6 +147,27 @@ Maize displays literal GRUB, Syslinux, Extlinux, and Boot Loader Specification
 entries. It matches versioned kernel filenames to saved releases. It cannot
 infer the active boot choice or evaluate scripts.
 
+### Find the option behind a driver or package
+
+```sh
+maize review --evidence --kernel-tree /usr/src/linux --symbol bubblewrap
+maize review --evidence --kernel-tree /usr/src/linux --symbol nvme --json
+```
+
+Search by package, driver, PCI name, or device ID. With no search,
+`--evidence` focuses on options with a match, including unchanged options.
+Use `--all` for the full list. In the editor, press `e` for matches,
+`/` to search, and `b` for coverage and warnings. Scroll details with
+Ctrl+d and Ctrl+u. Live reviews include evidence automatically.
+
+Compare the running value with the proposed config. Check the package
+policy and its severity. Target rules show which enabled options contain
+a `select` for this symbol. Conditions may be inactive. Driver candidates link bound devices and loaded
+modules to literal object rules in the target tree. Ambiguous and dynamic
+rules may have no match. An empty result gives no assurance that disabling
+a symbol is safe. A mounted `--root` skips host hardware and running values.
+In JSON, inspect `coverage`, `warnings`, `rows[].running`, and `rows[].evidence`.
+
 ### Preview a driver change with Kconfig
 
 Choose a **trusted** kernel tree. Adding `--live` runs the tree's Kconfig

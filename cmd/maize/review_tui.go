@@ -31,6 +31,7 @@ type desk struct {
 	cache                              []evaluated
 	evaluate                           func(map[kernel.Symbol]kernel.State) (*review.Preview, error)
 	revision                           int
+	hasEvidence, focus                 bool
 	busy, effects                      bool
 	failure                            string
 	report                             *review.Report
@@ -46,7 +47,7 @@ func reviewUI(opts review.Options, r *review.Report, q string, all bool, path st
 		return errors.New("interactive review needs a terminal. Try --json")
 	}
 	_, plain := os.LookupEnv("NO_COLOR")
-	d := &desk{report: r, query: q, all: all, output: path, plain: plain}
+	d := &desk{hasEvidence: opts.Evidence || opts.Live, focus: opts.Evidence && !all && q == "", report: r, query: q, all: all, output: path, plain: plain}
 	d.boot = r.Modules != nil && !opts.Live && q == "" && len(r.Pending) == 0
 	if opts.Live {
 		ctx, cancel := context.WithCancel(context.Background())
@@ -126,6 +127,10 @@ func (d *desk) filter() {
 	for i, row := range d.report.Rows {
 		if d.pending {
 			if d.report.Pending[row.Symbol] == "" {
+				continue
+			}
+		} else if d.focus {
+			if len(row.Evidence) == 0 {
 				continue
 			}
 		} else if !d.all && d.query == "" && row.Change == "same" {
@@ -219,11 +224,24 @@ func (d *desk) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "/":
 			d.search = true
 			d.query = ""
+			d.focus = false
 		case "esc":
 			d.query = ""
+			d.focus = false
 			d.pending = false
 			d.pos = 0
+		case "e":
+			if !d.hasEvidence {
+				d.message = "Add --evidence --kernel-tree DIR to match devices and packages."
+				return d, nil
+			}
+			d.focus = !d.focus
+			d.query = ""
+			d.pending, d.all = false, false
+			d.pos = 0
 		case "a":
+			d.focus = false
+			d.query = ""
 			d.all = !d.all
 			d.pending = false
 			d.pos = 0
@@ -295,7 +313,7 @@ func (d *desk) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "space", " ", "u", "y", "m", "n":
 			d.filter()
 			return d, d.refresh()
-		case "esc", "a", "p", "/":
+		case "esc", "a", "e", "p", "/":
 			d.filter()
 		default:
 			d.pos = min(d.pos, max(0, len(d.items)-1))
@@ -335,6 +353,10 @@ func (d *desk) details(row review.Row) []string {
 			}
 		}
 	}
+	if len(row.Evidence) > 0 {
+		lines = append(lines, d.paint(mint, "Why this option matters"))
+	}
+	lines = append(lines, evidenceLines(row)...)
 	for i, src := range d.report.Sources {
 		v := row.Values[src.ID]
 		if v == "" {
@@ -384,8 +406,14 @@ func (d *desk) render() string {
 		return "Maize   Resize to at least 64 x 15   q quit"
 	}
 	mode := "Changes"
+	if d.focus {
+		mode = "Devices and packages"
+	}
 	if d.all {
 		mode = "All symbols"
+	}
+	if d.query != "" {
+		mode = "Search"
 	}
 	if d.pending {
 		mode = "Pending"
@@ -416,6 +444,9 @@ func (d *desk) render() string {
 	footer := " j/k move   J/K page   / find   a all   p pending   b boot   q quit"
 	if d.report.Modules != nil {
 		footer = " j/k move   / find   a all   p pending   b modules/boot   q quit"
+	}
+	if d.hasEvidence {
+		footer = " j/k move   / find   e evidence   a all   p pending   b boot   q quit"
 	}
 	hint := " h/l source   space take   u undo   w write fragment   Ctrl+d/u help"
 	left := w / 2
@@ -516,6 +547,9 @@ func (d *desk) render() string {
 	}
 	if d.search {
 		header = " Find /" + d.query + "_   Enter finish   Esc clear"
+		if d.hasEvidence {
+			header = " Find /" + d.query + "_   Symbol, device, driver, or package"
+		}
 	}
 	if d.failure != "" {
 		header = " " + d.failure
