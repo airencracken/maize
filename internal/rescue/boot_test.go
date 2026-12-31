@@ -68,8 +68,8 @@ func TestBootRejectsAmbiguousOrUnsafeInputs(t *testing.T) {
 	}
 }
 
-func TestNormalBootImage(t *testing.T) {
-	dir := t.TempDir()
+func staticBootFixture(t *testing.T, dir string) string {
+	t.Helper()
 	// An inert static ELF fixture. No input program may run during assembly.
 	src := write(t, filepath.Join(dir, "fixture.go"), []byte("package main\nfunc main(){panic(\"never execute\")}\n"))
 	exe := filepath.Join(dir, "tool")
@@ -83,7 +83,39 @@ func TestNormalBootImage(t *testing.T) {
 		t.Fatal(err)
 	}
 	stub := append(data, "BusyBox v1\x00sh\x00sleep\x00mount\x00switch_root\x00findfs\x00stty\x00luksOpen\x00lvchange\x00"...)
-	write(t, exe, stub)
+	return write(t, exe, stub)
+}
+
+func TestXFSBootRequiresBuiltinDriver(t *testing.T) {
+	dir := t.TempDir()
+	o := BootOptions{Device: "/dev/vda", FS: "xfs", BusyBox: staticBootFixture(t, dir), Config: filepath.Join(dir, "config"), Output: filepath.Join(dir, "image"), Loader: "extlinux", Linux: "/kernel", Initrd: "/image"}
+	const base = "CONFIG_TMPFS=y\nCONFIG_BLK_DEV_INITRD=y\nCONFIG_BINFMT_ELF=y\nCONFIG_BINFMT_SCRIPT=y\nCONFIG_DEVTMPFS=y\nCONFIG_PROC_FS=y\nCONFIG_SYSFS=y\nCONFIG_TTY=y\nCONFIG_VIRTIO_BLK=y\n"
+	for _, xfs := range []string{"m", "y"} {
+		write(t, o.Config, []byte(base+"CONFIG_XFS_FS="+xfs+"\n"))
+		p, err := PrepareBoot(t.Context(), o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if xfs == "m" {
+			if !slices.Equal(p.Kernel.Missing, []string{"CONFIG_XFS_FS=m"}) || p.Entry != "" || p.Build(t.Context()) == nil {
+				t.Fatal("accepted modular XFS")
+			}
+			if _, err := os.Lstat(o.Output); !os.IsNotExist(err) {
+				t.Fatal("blocked image was published")
+			}
+		} else if len(p.Kernel.Missing) != 0 || !strings.Contains(p.Entry, "rootfstype=xfs ro") || !strings.Contains(p.init(), "mount -t xfs -o 'ro'") {
+			t.Fatal("missing XFS mount or boot options")
+		}
+	}
+	o.Subvol = "@root"
+	if _, err := PrepareBoot(t.Context(), o); err == nil {
+		t.Fatal("accepted Btrfs subvolume on XFS")
+	}
+}
+
+func TestNormalBootImage(t *testing.T) {
+	dir := t.TempDir()
+	exe := staticBootFixture(t, dir)
 	config := filepath.Join(dir, "config")
 	var settings string
 	for _, symbol := range []string{"TMPFS", "BLK_DEV_INITRD", "BINFMT_ELF", "BINFMT_SCRIPT", "DEVTMPFS", "PROC_FS", "SYSFS", "TTY", "BTRFS_FS", "BLK_DEV_DM", "CRYPTO_XTS", "CRYPTO_AES", "VIRTIO_BLK"} {

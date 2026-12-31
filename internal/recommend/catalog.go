@@ -16,6 +16,7 @@ func PackageRules() []maizegentoo.Rule {
 		{Atom: "net-firewall/nftables", Capability: "network.nftables", Disposition: domain.Recommended, Confidence: domain.High, Detail: "nftables is installed"},
 		{Atom: "net-vpn/wireguard-tools", Capability: "network.wireguard", Disposition: domain.Recommended, Confidence: domain.High, Detail: "WireGuard tools are installed"},
 		{Atom: "sys-fs/btrfs-progs", Capability: "filesystem.btrfs", Disposition: domain.Recommended, Confidence: domain.Medium, Detail: "Btrfs userspace tools are installed"},
+		{Atom: "sys-fs/xfsprogs", Capability: "filesystem.xfs", Disposition: domain.Recommended, Confidence: domain.Medium, Detail: "XFS userspace tools are installed"},
 		{Atom: "sys-fs/cryptsetup", Capability: "storage.dm-crypt", Disposition: domain.Recommended, Confidence: domain.High, Detail: "cryptsetup is installed"},
 	}
 }
@@ -25,6 +26,7 @@ func KernelBindings() []Binding {
 		{Capability: "containers", Symbol: mustSymbol("CONFIG_CGROUPS"), State: kernel.Yes(), Detail: "control groups are a container runtime foundation"},
 		{Capability: "containers", Symbol: mustSymbol("CONFIG_NAMESPACES"), State: kernel.Yes(), Detail: "namespaces are a container runtime foundation"},
 		{Capability: "filesystem.btrfs", Symbol: mustSymbol("CONFIG_BTRFS_FS"), State: kernel.Module(), Detail: "provide the Btrfs filesystem driver"},
+		{Capability: "filesystem.xfs", Symbol: mustSymbol("CONFIG_XFS_FS"), State: kernel.Module(), Detail: "provide the XFS filesystem driver. For an XFS root with maize boot, use CONFIG_XFS_FS=y"},
 		{Capability: "network.nftables", Symbol: mustSymbol("CONFIG_NF_TABLES"), State: kernel.Module(), Detail: "provide the nftables packet classification framework"},
 		{Capability: "network.wireguard", Symbol: mustSymbol("CONFIG_WIREGUARD"), State: kernel.Module(), Detail: "provide the WireGuard tunnel driver"},
 		{Capability: "security.apparmor", Symbol: mustSymbol("CONFIG_SECURITY_APPARMOR"), State: kernel.Yes(), Detail: "provide AppArmor security policy support"},

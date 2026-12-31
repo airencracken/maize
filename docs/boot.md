@@ -64,6 +64,29 @@ private file. The TUI asks for confirmation. The plain and JSON commands
 write when given an output path. Stage it on a filesystem supporting hard
 links and copy the verified image to a **new** location before testing.
 
+## Boot an XFS root
+
+Use `--fs xfs` for the root filesystem. For example, preview an EXTLINUX
+entry for XFS on a logical volume inside a LUKS partition with
+
+```sh
+maize boot --busybox ./busybox --kernel-config ./target.config \
+  --device /dev/nvme0n1p2 --cryptsetup ./cryptsetup.static \
+  --lvm ./lvm.static --lv vg0/root --fs xfs \
+  --loader extlinux --linux /vmlinuz --initrd /boot.cpio
+```
+
+For plain XFS omit the encryption and LVM arguments. Use the UUID of
+the XFS filesystem for a plain partition or the outer LUKS UUID for
+the encrypted example. The boot image needs `CONFIG_XFS_FS=y`. If it
+is modular, rebuild the kernel with XFS built in before creating the image.
+No xfsprogs tools are required in the initramfs. Maize performs a normal
+mount and does not run xfs_repair.
+
+For other mounts, `maize inspect` uses an installed `sys-fs/xfsprogs` as
+a reason to recommend XFS support. That check accepts a module and preserves
+a built-in driver. Package presence alone cannot identify the root filesystem.
+
 ## Add a trial entry
 
 `--linux`, `--initrd`, and optional `--microcode` take absolute paths
@@ -92,7 +115,9 @@ kernel with built-in VirtIO block and the desired storage stack. For Btrfs
 also supply mkfs.btrfs and a compiler with static libc and Btrfs headers.
 Use trusted test executables. The script creates disposable disks, checks
 that a rejected LUKS passphrase stops boot, and verifies the real-root
-test program runs as PID 1 with read-only root and the transferred mounts.
+test program runs as PID 1 with the requested filesystem mounted read-only
+and the early mounts transferred. It then remounts root writable, writes,
+reads, and removes a test file, and remounts read-only.
 
 ```sh
 python3 scripts/boot-root.py bin/maize ./firecracker ./vmlinux ./target.config \
@@ -100,9 +125,18 @@ python3 scripts/boot-root.py bin/maize ./firecracker ./vmlinux ./target.config \
   --mkfs-btrfs ./mkfs.btrfs
 ```
 
-Leave off the optional arguments for a plain ext4 test. Firecracker loads
-the kernel and initramfs directly. These tests exercise early userspace,
-not the firmware or bootloader. XFS and F2FS still need guest runs.
+For XFS on LVM inside LUKS2 use
+
+```sh
+python3 scripts/boot-root.py bin/maize ./firecracker ./vmlinux ./target.config \
+  ./busybox --uuid --cryptsetup ./cryptsetup.static --lvm ./lvm.static \
+  --mkfs-xfs /sbin/mkfs.xfs
+```
+
+The test uses mkfs.xfs on a new temporary file. Use only `--mkfs-xfs`
+with its path for plain XFS. Leave off all optional arguments for a plain
+ext4 test. Firecracker loads the kernel and initramfs directly. Firmware
+and bootloader execution require separate tests. F2FS still needs a guest run.
 Multi-device Btrfs, MD RAID, LUKS on top of LVM, separate early /usr mounts,
 hardware tokens, and network roots are outside this first implementation.
 

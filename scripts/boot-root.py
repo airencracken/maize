@@ -67,17 +67,51 @@ def guest(a, wd, image, disk, source=None, unlock=False, reject=False, expected=
 				proc.kill()
 
 
+def xfs_root(mkfs, tree):
+	# Populate a regular file with mkfs.xfs's prototype syntax. Use only
+	# fixed, relative filenames inside the prototype, even if TMPDIR has spaces.
+	proto = tree.parent / "xfs.proto"
+	proto.write_text("""maize
+0 0
+d--755 0 0
+bin d--755 0 0
+	busybox ---755 0 0 bin/busybox
+$
+sbin d--755 0 0
+	init ---755 0 0 sbin/init
+$
+etc d--755 0 0
+	mtab l--777 0 0 /proc/mounts
+$
+dev d--755 0 0 $
+proc d--755 0 0 $
+sys d--755 0 0 $
+run d--755 0 0 $
+$
+""")
+	subprocess.run([mkfs, "-q", "-m", "uuid=" + TEST_UUID, "-p", "../xfs.proto", "../data.img"],
+		cwd=tree, check=True)
+
+
 def rootfs(a, wd):
 	tree = wd / "tree"
-	for name in ["bin", "sbin", "run", "dev", "sys", "proc"]:
+	for name in ["bin", "sbin", "etc", "run", "dev", "sys", "proc"]:
 		(tree / name).mkdir(parents=True)
+	(tree / "etc/mtab").symlink_to("/proc/mounts")
 	shutil.copyfile(a.busybox, tree / "bin/busybox")
 	(tree / "bin/busybox").chmod(0o755)
 	init = tree / "sbin/init"
-	init.write_text("""#!/bin/busybox sh
+	init.write_text(f"""#!/bin/busybox sh
 if [ "$$" = 1 ] && [ -c /dev/console ] && [ -d /sys/block ] && [ -f /proc/mounts ] &&
-	/bin/busybox grep -q ' / .* ro,' /proc/mounts && /bin/busybox grep -q ' /run tmpfs ' /proc/mounts; then
-	echo ROOT-PASS
+	/bin/busybox grep -q ' / {a.fs} ro,' /proc/mounts && /bin/busybox grep -q ' /run tmpfs ' /proc/mounts; then
+	echo "Read-only {a.fs} root verified"
+	if /bin/busybox mount -o remount,rw / && echo maize > /probe &&
+		[ "$(/bin/busybox cat /probe)" = maize ] && /bin/busybox rm /probe &&
+		/bin/busybox mount -o remount,ro /; then
+		echo ROOT-PASS
+	else
+		echo FIXTURE-FAIL
+	fi
 else
 	echo FIXTURE-FAIL
 fi
@@ -86,8 +120,11 @@ fi
 	init.chmod(0o755)
 	disk = wd / "data.img"
 	with disk.open("xb") as f:
-		f.truncate(160 << 20)
-	if a.mkfs_btrfs:
+		# Modern mkfs.xfs requires a filesystem larger than 300 MiB.
+		f.truncate((352 if a.mkfs_xfs else 160) << 20)
+	if a.mkfs_xfs:
+		xfs_root(a.mkfs_xfs, tree)
+	elif a.mkfs_btrfs:
 		subprocess.run([a.mkfs_btrfs, "-q", "-U", TEST_UUID, "-r", tree, disk], check=True)
 	else:
 		subprocess.run(["mke2fs", "-q", "-U", TEST_UUID, "-t", "ext4", "-d", tree, disk], check=True)
@@ -121,9 +158,11 @@ echo -n disposable-test | cryptsetup open --key-file - /dev/vda outer || bad
 device=/dev/mapper/outer
 """
 	if a.lvm:
+		lv_mib = (source.stat().st_size >> 20) + 16
 		setup += """cfg='devices { filter = [ "a|^'"$device"'$|", "r|.*|" ] } activation { udev_sync = 0 udev_rules = 0 }'
 lvm vgcreate --config "$cfg" vg-test "$device" || bad
-lvm lvcreate --config "$cfg" -L 176M -n lv-root vg-test || bad
+"""
+		setup += f"""lvm lvcreate --config "$cfg" -L {lv_mib}M -n lv-root vg-test || bad
 device=/dev/mapper/vg--test-lv--root
 """
 	setup += """dd if=/dev/vdb of="$device" bs=1M || bad
@@ -141,7 +180,7 @@ int main(void) {
 """)
 		setup += """mount -t btrfs "$device" /mnt || bad
 subvol || bad
-mv /mnt/bin /mnt/sbin /mnt/run /mnt/dev /mnt/sys /mnt/proc /mnt/@root/ || bad
+mv /mnt/bin /mnt/sbin /mnt/etc /mnt/run /mnt/dev /mnt/sys /mnt/proc /mnt/@root/ || bad
 umount /mnt || bad
 """
 	setup += """sync
@@ -158,13 +197,14 @@ reboot -f
 
 
 def test(a, wd):
+	a.fs = "xfs" if a.mkfs_xfs else "btrfs" if a.mkfs_btrfs else "ext4"
 	if a.uuid and a.lvm and not a.cryptsetup:
 		raise ValueError("test UUID is only assigned to filesystems and LUKS")
 	source = disk = rootfs(a, wd)
 	image = wd / "boot.cpio"
 	cmd = [a.maize, "boot", "--kernel-config", a.config, "--busybox", a.busybox,
 		"--device", ("UUID="+TEST_UUID if a.uuid else "/dev/vda"), "--require-built-in", "VIRTIO_BLK", "--output", image,
-		"--fs", "btrfs" if a.mkfs_btrfs else "ext4"]
+		"--fs", a.fs]
 	if a.mkfs_btrfs:
 		cmd += ["--subvol", "@root"]
 	if a.cryptsetup:
@@ -175,7 +215,7 @@ def test(a, wd):
 	if a.mkfs_btrfs or a.cryptsetup or a.lvm:
 		disk = wd / "root.img"
 		with disk.open("xb") as f:
-			f.truncate(224 << 20)
+			f.truncate(source.stat().st_size + (64 << 20))
 		prepare(a, wd, disk, source)
 	if a.cryptsetup:
 		guest(a, wd, image, disk, unlock=True, reject=True)
@@ -185,7 +225,10 @@ def test(a, wd):
 if __name__ == "__main__":
 	parser = argparse.ArgumentParser(description=__doc__)
 	parser.add_argument("--uuid", action="store_true", help="select outer LUKS or filesystem by UUID")
-	for key in ("maize", "firecracker", "kernel", "config", "busybox", "--cryptsetup", "--lvm", "--mkfs-btrfs"):
+	fs = parser.add_mutually_exclusive_group()
+	for key in ("--mkfs-btrfs", "--mkfs-xfs"):
+		fs.add_argument(key, type=lambda p: Path(p).resolve(strict=True))
+	for key in ("maize", "firecracker", "kernel", "config", "busybox", "--cryptsetup", "--lvm"):
 		parser.add_argument(key, type=lambda p: Path(p).resolve(strict=True))
 	with tempfile.TemporaryDirectory(prefix="maize-root-") as folder:
 		test(parser.parse_args(), Path(folder))

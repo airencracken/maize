@@ -67,6 +67,9 @@ Preview a normal boot initramfs for a root on a single device.
 For example,
 .B maize boot --busybox ./busybox --kernel-config ./target.config --device /dev/sda2 --fs ext4
 checks the target config. Use trusted static tools and built-in drivers.
+For XFS, use
+.B --fs xfs
+and build CONFIG_XFS_FS into the target kernel.
 Repeat
 .B --require-built-in SYMBOL
 for the controller and other dependencies.

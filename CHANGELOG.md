@@ -2,6 +2,9 @@
 
 ## v0.2.0 (candidate)
 
+- Recommend the XFS driver when xfsprogs is installed. Preserve built-in
+  support. Test XFS boot by device and UUID, on LVM, on LUKS2, and on LVM
+  inside LUKS2. Verify a writable remount after the read-only handoff.
 - Build a normal-boot image with `maize boot`. Preview GRUB, EXTLINUX,
   systemd-boot, or EFI stub entries. Test the handoff to init on ext4 or
   a Btrfs subvolume inside LVM on LUKS2.

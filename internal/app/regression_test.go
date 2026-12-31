@@ -109,3 +109,46 @@ func TestRequiredPackageEnabledPolicyAcceptsModules(t *testing.T) {
 		}
 	}
 }
+
+func TestXFSProgsRecommendsDriverWithoutDowngradingBuiltin(t *testing.T) {
+	paths := inspectionFixture(t)
+	for name, value := range map[string]string{"CONTENTS": "", "EAPI": "8", "SLOT": "0", "repository": "gentoo", "USE": "", "IUSE": ""} {
+		write(t, filepath.Join(paths.VDB, "sys-fs", "xfsprogs-6.4.0", name), value)
+	}
+	for _, tc := range []struct {
+		line string
+		want recommend.Action
+	}{
+		{"# CONFIG_XFS_FS is not set", recommend.ActionEnable},
+		{"CONFIG_XFS_FS=m", recommend.ActionKeep},
+		{"CONFIG_XFS_FS=y", recommend.ActionKeep},
+	} {
+		inspection, err := app.Inspect(t.Context(), paths, nil, "config", strings.NewReader("CONFIG_MODULES=y\n"+tc.line+"\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for _, item := range inspection.Recommendations {
+			if item.Symbol.String() != "CONFIG_XFS_FS" {
+				continue
+			}
+			found = true
+			if item.Disposition != domain.Recommended || item.Action != tc.want || len(item.Evidence) != 1 || item.Evidence[0].Source != "sys-fs/xfsprogs-6.4.0" {
+				t.Fatalf("%s: %+v", tc.line, item)
+			}
+		}
+		if !found {
+			t.Fatal("missing XFS recommendation")
+		}
+		if tc.line == "CONFIG_XFS_FS=y" {
+			proposal, err := app.CandidateConfig(inspection)
+			if err != nil {
+				t.Fatal(err)
+			}
+			sym, _ := kernel.ParseSymbol("XFS_FS")
+			if entry, ok := proposal.Get(sym); !ok || entry.State != kernel.Yes() {
+				t.Fatal("lost built-in XFS support")
+			}
+		}
+	}
+}

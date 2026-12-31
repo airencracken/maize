@@ -195,8 +195,8 @@ preview the full external module set.
 ## Build a normal boot image
 
 Use `maize boot` to preview an initramfs for a specific root device. The
-builder can unlock LUKS, activate a logical volume, mount a Btrfs subvolume
-or another supported filesystem, and hand off to the installed init.
+builder can unlock LUKS, activate a logical volume, mount XFS, ext4, or a Btrfs
+subvolume, and hand off to the installed init.
 Review the [boot guide](docs/boot.md) before adding a trial entry.
 Keep a known-good fallback. No bootloader changes are made.
 
