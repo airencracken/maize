@@ -127,6 +127,9 @@ func bootText(p *rescue.BootPlan) string {
 			fmt.Fprintln(&b, "  "+s)
 		}
 	} else {
+		if p.LoaderAdvice != "" {
+			fmt.Fprintln(&b, p.LoaderAdvice)
+		}
 		if p.Entry != "" {
 			fmt.Fprintf(&b, "\n%s preview only. No boot settings changed.\n%s\n", p.Loader, p.Entry)
 		}

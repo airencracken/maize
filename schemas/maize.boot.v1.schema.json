@@ -119,6 +119,10 @@
         "efi-stub"
       ]
     },
+    "loader_advice": {
+      "type": "string",
+      "minLength": 1
+    },
     "entry": {
       "type": "string",
       "minLength": 1

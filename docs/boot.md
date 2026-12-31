@@ -76,6 +76,14 @@ maize boot --busybox ./busybox --kernel-config ./target.config \
   --loader extlinux --linux /vmlinuz --initrd /boot.cpio
 ```
 
+EXTLINUX must read the kernel, microcode, and initramfs before Maize
+can unlock the root. Keep them on the filesystem accessible to EXTLINUX.
+With a separate /boot partition, the host path `/boot/vmlinuz` is
+`/vmlinuz` in the entry. If /boot lives on XFS too, test your loader
+against that filesystem. The guest tests load the kernel directly and
+cannot establish EXTLINUX compatibility. Keep the current default until
+you have tested the new entry.
+
 For plain XFS omit the encryption and LVM arguments. Use the UUID of
 the XFS filesystem for a plain partition or the outer LUKS UUID for
 the encrypted example. The boot image needs `CONFIG_XFS_FS=y`. If it

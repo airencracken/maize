@@ -33,19 +33,20 @@ type BootTool struct {
 }
 
 type BootPlan struct {
-	Schema    string       `json:"schema"`
-	Device    string       `json:"device"`
-	FS        string       `json:"filesystem"`
-	Subvol    string       `json:"subvolume,omitempty"`
-	Encrypted bool         `json:"luks"`
-	LV        string       `json:"logical_volume,omitempty"`
-	Tools     []BootTool   `json:"tools"`
-	Kernel    *KernelCheck `json:"kernel_check"`
-	Loader    string       `json:"loader,omitempty"`
-	Entry     string       `json:"entry,omitempty"`
-	Output    string       `json:"output,omitempty"`
-	Created   bool         `json:"created"`
-	Bytes     int64        `json:"image_bytes,omitempty"`
+	Schema       string       `json:"schema"`
+	Device       string       `json:"device"`
+	FS           string       `json:"filesystem"`
+	Subvol       string       `json:"subvolume,omitempty"`
+	Encrypted    bool         `json:"luks"`
+	LV           string       `json:"logical_volume,omitempty"`
+	Tools        []BootTool   `json:"tools"`
+	Kernel       *KernelCheck `json:"kernel_check"`
+	Loader       string       `json:"loader,omitempty"`
+	Entry        string       `json:"entry,omitempty"`
+	LoaderAdvice string       `json:"loader_advice,omitempty"`
+	Output       string       `json:"output,omitempty"`
+	Created      bool         `json:"created"`
+	Bytes        int64        `json:"image_bytes,omitempty"`
 }
 
 var (
@@ -125,6 +126,15 @@ func PrepareBoot(ctx context.Context, o BootOptions) (*BootPlan, error) {
 	}
 	if len(p.Kernel.Missing) == 0 {
 		p.Entry = entry
+		if p.Loader == "extlinux" {
+			p.LoaderAdvice = "Check that EXTLINUX can read the kernel and all images from its own filesystem. Paths start at the root of that filesystem."
+			if p.Encrypted || p.LV != "" {
+				p.LoaderAdvice += " Keep those files outside the LUKS or LVM layers that Maize opens later."
+			}
+			if p.FS == "xfs" {
+				p.LoaderAdvice += " CONFIG_XFS_FS=y covers the Linux root. If /boot is also on XFS, test the installed EXTLINUX version with that filesystem before switching defaults."
+			}
+		}
 	}
 	applets := []string{"sh", "mount", "sleep", "switch_root"}
 	if p.Encrypted {

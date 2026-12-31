@@ -105,6 +105,8 @@ func TestXFSBootRequiresBuiltinDriver(t *testing.T) {
 			}
 		} else if len(p.Kernel.Missing) != 0 || !strings.Contains(p.Entry, "rootfstype=xfs ro") || !strings.Contains(p.init(), "mount -t xfs -o 'ro'") {
 			t.Fatal("missing XFS mount or boot options")
+		} else if !strings.Contains(p.LoaderAdvice, "/boot") || strings.Contains(p.Entry, "/boot") {
+			t.Fatal("expected separate EXTLINUX filesystem guidance")
 		}
 	}
 	o.Subvol = "@root"
