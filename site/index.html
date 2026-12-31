@@ -95,8 +95,8 @@
 			</article>
 			<article>
 				<h3>Rehearse recovery</h3>
-				<div><p>In the 0.2.0 candidate, test a trial root in QEMU before you change the working boot entry. The snapshot rehearsal restores a missing program with Arise and boots a writable Btrfs snapshot of the repaired system.</p>
-				<p>Check nested subvolumes separately. The test gives <code>/home</code> its own snapshot. Guest confirmation covers the test hardware and startup checks only.</p></div>
+				<div><p>Use <a href="https://github.com/airencracken/maize/blob/master/docs/rehearsal.md">maize boot --verify</a> to try a root in QEMU before you change the working boot entry. The snapshot rehearsal restores a missing program with Arise and boots a writable Btrfs snapshot of the repaired system.</p>
+				<p>Check nested subvolumes separately. The test gives <code>/home</code> its own snapshot. Guest confirmation covers the test hardware and startup checks only. See the <a href="https://github.com/airencracken/maize/blob/master/docs/boot.md">boot guide</a> for drivers and loader entries.</p></div>
 			</article>
 		</div>
 	</section>
