@@ -25,7 +25,7 @@ import (
 	"github.com/airencracken/maize/internal/terminal"
 )
 
-var version = "0.2.0"
+var version = "0.3.0"
 
 const usage = `maize proposes and explains Gentoo kernel configuration changes
 

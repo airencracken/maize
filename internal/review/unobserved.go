@@ -12,9 +12,9 @@ import (
 	"slices"
 	"syscall"
 
+	"github.com/airencracken/gentooling/modalias"
 	"github.com/airencracken/maize/internal/hardware"
 	"github.com/airencracken/maize/internal/kernel"
-	"github.com/airencracken/maize/internal/modalias"
 )
 
 // Unobserved describes a review candidate, never an automatic disable request.

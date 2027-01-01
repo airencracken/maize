@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.3.0
+
+- Use gentooling v0.13.0 for block device tracing and module alias matching.
 
 - Preview a move from dracut or genkernel with `maize boot migrate`. Review
   the root stack, required built-ins, and suggested preview commands in text,

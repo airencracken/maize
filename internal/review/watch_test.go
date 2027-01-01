@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/airencracken/gentooling/modalias"
 	"github.com/airencracken/maize/internal/kernel"
-	"github.com/airencracken/maize/internal/modalias"
 )
 
 func TestWatchLifecycle(t *testing.T) {

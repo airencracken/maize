@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/airencracken/gentooling/modalias"
 	"github.com/airencracken/maize/internal/hardware"
 	"github.com/airencracken/maize/internal/kernel"
-	"github.com/airencracken/maize/internal/modalias"
 )
 
 type WatchOptions struct {

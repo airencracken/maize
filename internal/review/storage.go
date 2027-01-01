@@ -9,9 +9,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/airencracken/gentooling/storage"
 	"github.com/airencracken/maize/internal/kernel"
 	"github.com/airencracken/maize/internal/rescue"
-	"github.com/airencracken/maize/internal/storage"
 )
 
 type StorageReview struct {

@@ -5,7 +5,7 @@ go 1.26
 require (
 	charm.land/bubbletea/v2 v2.0.6
 	charm.land/lipgloss/v2 v2.0.6
-	github.com/airencracken/gentooling v0.12.0
+	github.com/airencracken/gentooling v0.13.0
 	github.com/charmbracelet/x/ansi v0.11.8
 	golang.org/x/term v0.45.0
 )

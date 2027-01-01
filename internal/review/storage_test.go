@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/airencracken/gentooling/storage"
 	"github.com/airencracken/maize/internal/kernel"
-	"github.com/airencracken/maize/internal/storage"
 )
 
 func TestStorageConsequences(t *testing.T) {
