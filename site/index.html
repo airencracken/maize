@@ -104,8 +104,8 @@
 			</article>
 			<article>
 				<h3>Inspect a mounted system</h3>
-				<div><p>From a rescue shell, mount the intended root read-only at <code>/mnt/gentoo</code>. Check the installed kernel files and boot entries without relying on the rescue host’s running kernel.</p>
-				<pre><code>bin/maize review --root /mnt/gentoo</code></pre></div>
+				<div><p>From a rescue shell, mount the intended root read-only at <code>/mnt/gentoo</code>. Trace the storage layers under the mount and check the installed kernel files and boot entries.</p>
+				<pre><code>bin/maize review --root /mnt/gentoo --storage</code></pre></div>
 			</article>
 			<article>
 				<h3>Rehearse recovery</h3>
@@ -116,13 +116,13 @@
 	</section>
 	<section id="build" class="wrap build">
 		<div>
-			<p class="tag">From source / v0.2.0</p>
+			<p class="tag">From source / v0.3.0</p>
 			<h2>Build Maize</h2>
-			<p><a href="https://github.com/airencracken/maize/releases/tag/v0.2.0">Download the Linux amd64 build</a> or use Go 1.26 or newer, Git, and Make. The CLI works on its own. Add the terminal interface to explore changes with the keyboard.</p>
+			<p><a href="https://github.com/airencracken/maize/releases/tag/v0.3.0">Download the Linux amd64 build</a> or use Go 1.26 or newer, Git, and Make. The CLI works on its own. Add the terminal interface to explore changes with the keyboard.</p>
 			<a href="https://github.com/airencracken/maize/blob/master/README.md">Read the command guide ↗</a>
 		</div>
 		<div>
-			<pre><code>git clone --depth 1 --branch v0.2.0 https://github.com/airencracken/maize.git
+			<pre><code>git clone --depth 1 --branch v0.3.0 https://github.com/airencracken/maize.git
 cd maize
 make build tui
 bin/maize-tui review --live --tui \

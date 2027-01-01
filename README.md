@@ -1,6 +1,6 @@
 # Maize
 
-[Field guide](https://airencracken.github.io/maize/) · [Linux amd64 downloads and checksums](https://github.com/airencracken/maize/releases/tag/v0.2.0)
+[Field guide](https://airencracken.github.io/maize/) · [Linux amd64 downloads and checksums](https://github.com/airencracken/maize/releases/tag/v0.3.0)
 
 Maize proposes and explains Linux kernel configuration changes for Gentoo.
 It starts with your existing configuration, reads installed-package and USE
