@@ -30,6 +30,7 @@ var version = "0.3.0"
 const usage = `maize proposes and explains Gentoo kernel configuration changes
 
 Usage:
+  maize compare --running --target /mnt/gentoo [--module-release RELEASE] [--json|--tui]
   maize review [--storage] [--initramfs FILE] [--module-release RELEASE] [--evidence] [--unobserved [--watch-log FILE]] [--live] [--kernel-tree PATH] [--config PATH] [--reference PATH] [--tui|--json]
   maize boot migrate --from dracut|genkernel [--config FILE] [--cmdline FILE] [--tui|--json]
   maize boot --verify --firmware ROM (--boot-disk RAW|--boot-iso ISO) [--root-disk RAW] [--tui|--json]
@@ -60,6 +61,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		fmt.Fprintf(stdout, "maize %s\n", version)
 		return 0
+	case "compare":
+		return reviewTarget(context.Background(), "compare", args[1:], stdout, stderr)
 	case "boot":
 		return runBoot(args[1:], stdout, stderr)
 	case "rescue":

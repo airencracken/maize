@@ -18,6 +18,20 @@ or use
 to disable it. JSON output never contains terminal escape sequences.
 .SH COMMANDS
 .TP
+.B compare
+Compare live bound PCI functions and USB interfaces with a mounted kernel.
+Run
+.B maize compare --running --target /mnt/gentoo
+on the intended machine. Use
+.B --module-release RELEASE
+to select among multiple trees. Add
+.B --json
+or
+.B --tui
+to review candidate drivers. Exit 1 indicates a blocker or inspection error.
+Review unmatched aliases even on exit 0.
+Firmware and actual loading remain untested.
+.TP
 .B watch
 Watch PCI functions and USB interfaces once per second.
 Run

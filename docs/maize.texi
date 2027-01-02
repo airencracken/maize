@@ -33,6 +33,17 @@ and Gentoo package policy while retaining explanations and provenance.
 @node Commands
 @chapter Commands
 
+@section compare
+
+@example
+maize compare --running --target /mnt/gentoo
+maize compare --running --target /mnt/gentoo --module-release 6.12.1-gentoo --json
+@end example
+
+Run from live media on the intended machine. Compare bound PCI functions and
+USB interfaces against a single target kernel. Choose @option{--tui} for
+interactive review. Check unmatched aliases, firmware, and early loading
+even on exit 0. Blockers and inspection errors return 1.
 @section watch
 
 Run @command{maize watch}, then connect the device.  The monitor checks

@@ -102,6 +102,18 @@ provide explicit virtual filesystem locations:
 maize inspect --root /mnt/gentoo --sysfs /mnt/gentoo/sys --procfs /mnt/gentoo/proc
 ```
 
+## Compare a mounted kernel with this machine
+
+```sh
+maize compare --running --target /mnt/gentoo
+maize compare --running --target /mnt/gentoo --module-release 6.12.1-gentoo --json
+```
+
+Run this from live media on the intended machine. Maize checks bound PCI
+functions and USB interfaces against the selected kernel's module indexes.
+Select a release if several trees exist. Use `--tui` for interactive review.
+Missing aliases may reflect incomplete built-in metadata. Even an exact match
+cannot establish firmware availability, early loading, or a successful boot.
 ## Find a missing driver
 
 Run `maize watch`, then plug in the device. Each new PCI function or USB

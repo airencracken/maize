@@ -15,7 +15,7 @@ _maize()
 	fi
 
 	if (( COMP_CWORD == 1 )); then
-		COMPREPLY=( $(compgen -W "inspect review watch boot rescue generate migrate check impact observe version help --version" -- "$cur") )
+		COMPREPLY=( $(compgen -W "inspect review compare watch boot rescue generate migrate check impact observe version help --version" -- "$cur") )
 		return
 	fi
 
@@ -81,6 +81,9 @@ _maize()
 
 	local common="--color --config --format --help --procfs --repository --root --snapshot-consistency --sysfs --verbose"
 	case "$command" in
+		compare)
+			COMPREPLY=( $(compgen -W "--target --running --module-release --tui --json --help" -- "$cur") )
+			;;
 		watch)
 			COMPREPLY=( $(compgen -W "--once --unbound --modules --reference-modules --sysfs --kernel-tree --tui --json --help" -- "$cur") )
 			;;
