@@ -1,5 +1,5 @@
 GO ?= go
-VERSION ?= 0.3.0
+VERSION ?= 0.3.1
 BIN_DIR ?= bin
 DOC_DIR ?= build/docs
 GOCACHE ?= /tmp/maize-go-build

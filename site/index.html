@@ -116,13 +116,14 @@
 	</section>
 	<section id="build" class="wrap build">
 		<div>
-			<p class="tag">From source / v0.3.0</p>
+			<p>Before rebooting from a live USB, run <code>maize compare --running --target /mnt/gentoo</code> to check the installed kernel against the PCI and USB devices in use. Add <code>--tui</code> to review the results.</p>
+			<p class="tag">From source / v0.3.1</p>
 			<h2>Build Maize</h2>
-			<p><a href="https://github.com/airencracken/maize/releases/tag/v0.3.0">Download the Linux amd64 build</a> or use Go 1.26 or newer, Git, and Make. The CLI works on its own. Add the terminal interface to explore changes with the keyboard.</p>
+			<p><a href="https://github.com/airencracken/maize/releases/tag/v0.3.1">Download the Linux amd64 build</a> or use Go 1.26 or newer, Git, and Make. The CLI works on its own. Add the terminal interface to explore changes with the keyboard.</p>
 			<a href="https://github.com/airencracken/maize/blob/master/README.md">Read the command guide ↗</a>
 		</div>
 		<div>
-			<pre><code>git clone --depth 1 --branch v0.3.0 https://github.com/airencracken/maize.git
+			<pre><code>git clone --depth 1 --branch v0.3.1 https://github.com/airencracken/maize.git
 cd maize
 make build tui
 bin/maize-tui review --live --tui \

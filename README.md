@@ -1,6 +1,6 @@
 # Maize
 
-[Field guide](https://airencracken.github.io/maize/) · [Linux amd64 downloads and checksums](https://github.com/airencracken/maize/releases/tag/v0.3.0)
+[Field guide](https://airencracken.github.io/maize/) · [Linux amd64 downloads and checksums](https://github.com/airencracken/maize/releases/tag/v0.3.1)
 
 Maize proposes and explains Linux kernel configuration changes for Gentoo.
 It starts with your existing configuration, reads installed-package and USE
@@ -114,6 +114,7 @@ functions and USB interfaces against the selected kernel's module indexes.
 Select a release if several trees exist. Use `--tui` for interactive review.
 Missing aliases may reflect incomplete built-in metadata. Even an exact match
 cannot establish firmware availability, early loading, or a successful boot.
+
 ## Find a missing driver
 
 Run `maize watch`, then plug in the device. Each new PCI function or USB

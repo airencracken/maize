@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.3.1
+
+Run `maize compare --running --target /mnt/gentoo` on the intended hardware to check bound PCI and USB drivers against an installed kernel. Choose a kernel with `--module-release` and review findings in text, JSON, or the TUI. This read-only comparison uses Gentooling 0.14.0. Driver matches alone cannot establish that the system will boot.
+
 ## v0.3.0
 
 - Use gentooling v0.13.0 for block device tracing and module alias matching.
